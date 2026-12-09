@@ -3,7 +3,7 @@
 Implements sea-eco's ``signal-containers`` schema, ``atomic-structure``
 profile version 1 (CONT-6) for a PySlice
 :class:`~pyslice.multislice.trajectory.Trajectory`. The prescriptive source is
-``sea-eco/src/pySEA/ai_wiki/sea_eco/schema/signal-containers/intents.md``; this
+``sea-eco/src/pySEA/dev_ai_wiki/sea_eco/schema/signal-containers/intents.md``; this
 module is an implementation of it, and PySlice's mapping is recorded in
 ``docs/conformance/signal-containers.md``.
 
