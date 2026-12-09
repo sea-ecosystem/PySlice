@@ -4,7 +4,7 @@ PySlice **implements** this schema; sea-eco **owns** it. Structure writing is
 therefore a governed surface, not a local convention.
 
 - **Prescriptive source:**
-  `sea-eco/src/pySEA/ai_wiki/sea_eco/schema/signal-containers/intents.md`
+  `sea-eco/src/pySEA/dev_ai_wiki/sea_eco/schema/signal-containers/intents.md`
   (intents CONT-1…6) plus `fixtures/index.json`.
 - **PySlice's conformance record:** `docs/conformance/signal-containers.md`.
 - **Implementation:** `src/pyslice/data/atomic_structure.py`, reached
@@ -87,7 +87,7 @@ rules into PySlice — point at the schema, as this page does.
 
 | Aspect | Where |
 |---|---|
-| Schema (owner) | `sea-eco: src/pySEA/ai_wiki/sea_eco/schema/signal-containers/{intents.md,fixtures/index.json}` |
+| Schema (owner) | `sea-eco: src/pySEA/dev_ai_wiki/sea_eco/schema/signal-containers/{intents.md,fixtures/index.json}` |
 | Conformance record | `docs/conformance/signal-containers.md` |
 | Implementation | `src/pyslice/data/atomic_structure.py` |
 | Implicit entry point | `Trajectory.sea`; `pyslice.data.seashell.resolve` |

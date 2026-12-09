@@ -1,7 +1,7 @@
 # Conformance: `signal-containers`
 
 PySlice **implements** (does not own) this schema. The prescriptive source is
-sea-eco's `src/pySEA/ai_wiki/sea_eco/schema/signal-containers/` — read
+sea-eco's `src/pySEA/dev_ai_wiki/sea_eco/schema/signal-containers/` — read
 `intents.md` there before changing anything below.
 
 PySlice's only surface on this schema is the atomic structure it writes into

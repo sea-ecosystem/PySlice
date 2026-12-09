@@ -9,9 +9,9 @@ universal ML potentials (ORB/FAIRChem). Simulation outputs subclass sea-eco
 ## Collaboration protocol
 
 Two contributors (Ondrej and Eric), each working with Claude. PySlice's wiki
-slice (`src/pyslice/ai_wiki/pyslice/`) has no `notes/` folder yet, so contributor
+slice (`src/pyslice/dev_ai_wiki/pyslice/`) has no `notes/` folder yet, so contributor
 notes for PySlice work live at the ecosystem level:
-`sea-ecosystem/src/pySEA/ai_wiki/ecosystem/notes/<ondrej|eric>/`. Follow the
+`sea-ecosystem/src/pySEA/dev_ai_wiki/ecosystem/notes/<ondrej|eric>/`. Follow the
 protocol in `sea-ecosystem/CLAUDE.md`: pull → read the other contributor's
 LOG → write a TODO note with a meaningful kebab-case branch name →
 `[Under Construction]` LOG entry → small commits, push and pull between them.
@@ -131,7 +131,7 @@ subagents are the workers. The parameter physics lives ONCE, in
 - **Materials entries follow sea-eco's `signal-containers` schema**,
   `atomic-structure` profile **v1** — a prescriptive contract, not a
   convention. Read
-  `sea-eco/src/pySEA/ai_wiki/sea_eco/schema/signal-containers/intents.md`
+  `sea-eco/src/pySEA/dev_ai_wiki/sea_eco/schema/signal-containers/intents.md`
   (CONT-6) before touching it, and keep
   `docs/conformance/signal-containers.md` in sync. Shape: a marked
   `SignalCollection` with an `atoms` SignalSet (`position` float
@@ -222,10 +222,10 @@ for the seashell pattern; keep it in sync with `data/seashell.py`.
 ## Ecosystem context
 
 For the full picture of sibling repos and connections, read
-`sea-ecosystem/src/pySEA/ai_wiki/ecosystem/CLAUDE.md`. PySlice outputs feed
+`sea-ecosystem/src/pySEA/dev_ai_wiki/ecosystem/CLAUDE.md`. PySlice outputs feed
 sea-eco Signals (`.to_sea()`), the planned PoseiTEM Simulation capability,
 and PoseidonWeb workspaces. Its ecosystem wiki slice is
-`src/pyslice/ai_wiki/pyslice/` (namespace `pyslice`, like sea-sculptor's own
+`src/pyslice/dev_ai_wiki/pyslice/` (namespace `pyslice`, like sea-sculptor's own
 namespace): `index.md`, then `method-index.json` for symbol lookup. Refresh it
 with `pysea-refresh-wiki`, which finds the slice by its `meta.json`.
 
