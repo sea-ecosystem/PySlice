@@ -1,0 +1,6 @@
+{
+  "schemas": [],
+  "conformance_files": [
+    "docs/conformance/signal-containers.md"
+  ]
+}

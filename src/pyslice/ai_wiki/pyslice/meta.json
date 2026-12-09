@@ -1,0 +1,10 @@
+{
+  "package": "PySlice",
+  "namespace": "pyslice",
+  "version": "0.1.0",
+  "wiki_schema_version": "1.0",
+  "last_updated": "2026-12-09",
+  "source_commit": "467b25a",
+  "entry_point": "index.md",
+  "depends_on": []
+}

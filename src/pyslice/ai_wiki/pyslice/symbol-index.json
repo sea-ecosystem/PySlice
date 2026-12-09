@@ -1,0 +1,1055 @@
+[
+  {
+    "kind": "function",
+    "name": "aberrationFunction",
+    "qualname": "aberrationFunction",
+    "path": "src/pyslice/multislice/multislice.py",
+    "source_lineno": 121,
+    "signature": "aberrationFunction(kxs, kys, wavelength_A, aberrations, backend)",
+    "doc": "Phase aberration function \u03c7(kx, ky) in the Cnm convention."
+  },
+  {
+    "kind": "class",
+    "name": "AcquisitionSet",
+    "qualname": "AcquisitionSet",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 1775,
+    "signature": "class AcquisitionSet",
+    "doc": ""
+  },
+  {
+    "kind": "class",
+    "name": "AcquisitionSet",
+    "qualname": "AcquisitionSet",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 1775,
+    "signature": "class AcquisitionSet",
+    "doc": ""
+  },
+  {
+    "kind": "function",
+    "name": "adopt_signal_state",
+    "qualname": "adopt_signal_state",
+    "path": "src/pyslice/data/seashell.py",
+    "source_lineno": 346,
+    "signature": "adopt_signal_state(signal, name)",
+    "doc": "Give a PySlice result object the Signal state it did not initialize."
+  },
+  {
+    "kind": "function",
+    "name": "analyze_md_trajectory",
+    "qualname": "analyze_md_trajectory",
+    "path": "src/pyslice/md/molecular_dynamics.py",
+    "source_lineno": 902,
+    "signature": "analyze_md_trajectory(trajectory_file, log_file, skip_frames, output_file)",
+    "doc": "Plot MD temperature and total-energy diagnostics from a production log."
+  },
+  {
+    "kind": "function",
+    "name": "antialias_aperture",
+    "qualname": "antialias_aperture",
+    "path": "src/pyslice/multislice/multislice.py",
+    "source_lineno": 80,
+    "signature": "antialias_aperture(kxs, kys, backend, cutoff_fraction, taper_width)",
+    "doc": "2/3-Nyquist anti-aliasing aperture with a smooth cosine taper."
+  },
+  {
+    "kind": "function",
+    "name": "ask_to_proceed",
+    "qualname": "ask_to_proceed",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 83,
+    "signature": "ask_to_proceed()",
+    "doc": ""
+  },
+  {
+    "kind": "function",
+    "name": "ask_to_proceed",
+    "qualname": "ask_to_proceed",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 83,
+    "signature": "ask_to_proceed()",
+    "doc": ""
+  },
+  {
+    "kind": "function",
+    "name": "atom_symbols",
+    "qualname": "atom_symbols",
+    "path": "src/pyslice/io/build.py",
+    "source_lineno": 24,
+    "signature": "atom_symbols(trajectory)",
+    "doc": "Return element symbols for a trajectory's atom types."
+  },
+  {
+    "kind": "class",
+    "name": "Backend",
+    "qualname": "Backend",
+    "path": "src/pyslice/backend.py",
+    "source_lineno": 76,
+    "signature": "class Backend",
+    "doc": "Abstract base class defining the array-operation API."
+  },
+  {
+    "kind": "function",
+    "name": "bose_correction_factor",
+    "qualname": "bose_correction_factor",
+    "path": "src/pyslice/postprocessing/tacaw_data.py",
+    "source_lineno": 37,
+    "signature": "bose_correction_factor(frequencies_THz, temperature_K)",
+    "doc": "Return beta E / (1 - exp(-beta E)) for TACAW gain/loss balance."
+  },
+  {
+    "kind": "function",
+    "name": "build_parser",
+    "qualname": "build_parser",
+    "path": "src/pyslice/mcp/server.py",
+    "source_lineno": 268,
+    "signature": "build_parser()",
+    "doc": "Build the command-line parser for the MCP server."
+  },
+  {
+    "kind": "function",
+    "name": "build_server",
+    "qualname": "build_server",
+    "path": "src/pyslice/mcp/server.py",
+    "source_lineno": 73,
+    "signature": "build_server(workspace, service)",
+    "doc": "Create a configured FastMCP server for PySlice."
+  },
+  {
+    "kind": "function",
+    "name": "build_slab",
+    "qualname": "build_slab",
+    "path": "src/pyslice/io/build.py",
+    "source_lineno": 208,
+    "signature": "build_slab(structure, indices, thickness_A, layers, min_lateral_A, repeats, vacuum_A, max_index, timestep)",
+    "doc": "Build an exactly periodic, beam-oriented slab as a Trajectory."
+  },
+  {
+    "kind": "class",
+    "name": "BuildSlabInput",
+    "qualname": "BuildSlabInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 623,
+    "signature": "class BuildSlabInput",
+    "doc": "Input for building an exactly periodic, beam-oriented slab."
+  },
+  {
+    "kind": "function",
+    "name": "calculateObject",
+    "qualname": "calculateObject",
+    "path": "src/pyslice/multislice/multislice.py",
+    "source_lineno": 1131,
+    "signature": "calculateObject(probe, exitwave, guessedObject, backend, weighting, dz, damping)",
+    "doc": "Recover the projected potential slice from a known entrance and exit wave."
+  },
+  {
+    "kind": "function",
+    "name": "check_dimensions_call",
+    "qualname": "check_dimensions_call",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 104,
+    "signature": "check_dimensions_call(kwargs, fnc)",
+    "doc": "Check and convert dimension kwargs (dim, axis, axes) to the function's expected format then returned the allowed kwarg key."
+  },
+  {
+    "kind": "function",
+    "name": "check_dimensions_call",
+    "qualname": "check_dimensions_call",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 104,
+    "signature": "check_dimensions_call(kwargs, fnc)",
+    "doc": "Check and convert dimension kwargs (dim, axis, axes) to the function's expected format then returned the allowed kwarg key."
+  },
+  {
+    "kind": "function",
+    "name": "checkCache",
+    "qualname": "checkCache",
+    "path": "src/pyslice/multislice/calculators.py",
+    "source_lineno": 882,
+    "signature": "checkCache(cache_file, cache_wavefunctions, b, expected_n_layers, expected_n_probes, mmap)",
+    "doc": "Load a compatible cached frame, optionally leaving it mapped on the CPU."
+  },
+  {
+    "kind": "class",
+    "name": "ComputeHAADFInput",
+    "qualname": "ComputeHAADFInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 473,
+    "signature": "class ComputeHAADFInput",
+    "doc": "Input for integrating a HAADF/ADF image from wavefunction data."
+  },
+  {
+    "kind": "class",
+    "name": "ComputeTACAWInput",
+    "qualname": "ComputeTACAWInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 495,
+    "signature": "class ComputeTACAWInput",
+    "doc": "Input for converting wavefunction data to TACAW spectral data."
+  },
+  {
+    "kind": "function",
+    "name": "create_batched_probes",
+    "qualname": "create_batched_probes",
+    "path": "src/pyslice/multislice/multislice.py",
+    "source_lineno": 922,
+    "signature": "create_batched_probes(base_probe, probe_positions, backend, device)",
+    "doc": "Build a Probe with one shifted copy per position in probe_positions."
+  },
+  {
+    "kind": "function",
+    "name": "database_title",
+    "qualname": "database_title",
+    "path": "src/pyslice/io/databases.py",
+    "source_lineno": 144,
+    "signature": "database_title(provider)",
+    "doc": "Return the human-readable name of a database, for provenance records."
+  },
+  {
+    "kind": "class",
+    "name": "DatabaseError",
+    "qualname": "DatabaseError",
+    "path": "src/pyslice/io/databases.py",
+    "source_lineno": 37,
+    "signature": "class DatabaseError",
+    "doc": "Raised when a structure-database request cannot be completed."
+  },
+  {
+    "kind": "function",
+    "name": "differ",
+    "qualname": "differ",
+    "path": "src/pyslice/postprocessing/testtools.py",
+    "source_lineno": 6,
+    "signature": "differ(ary, filename, label)",
+    "doc": "Compare an array against a saved ``.npy`` baseline and report residual."
+  },
+  {
+    "kind": "class",
+    "name": "Dimension",
+    "qualname": "Dimension",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 639,
+    "signature": "class Dimension",
+    "doc": "Dimensions of a dataset."
+  },
+  {
+    "kind": "class",
+    "name": "Dimension",
+    "qualname": "Dimension",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 639,
+    "signature": "class Dimension",
+    "doc": "Dimensions of a dataset."
+  },
+  {
+    "kind": "class",
+    "name": "Dimensions",
+    "qualname": "Dimensions",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 936,
+    "signature": "class Dimensions",
+    "doc": ""
+  },
+  {
+    "kind": "class",
+    "name": "Dimensions",
+    "qualname": "Dimensions",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 936,
+    "signature": "class Dimensions",
+    "doc": ""
+  },
+  {
+    "kind": "class",
+    "name": "DispersionInput",
+    "qualname": "DispersionInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 568,
+    "signature": "class DispersionInput",
+    "doc": "Input for extracting a phonon dispersion along a k-path."
+  },
+  {
+    "kind": "class",
+    "name": "ExportSeaFileInput",
+    "qualname": "ExportSeaFileInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 749,
+    "signature": "class ExportSeaFileInput",
+    "doc": "Input for packaging results and materials into one SEAFile."
+  },
+  {
+    "kind": "class",
+    "name": "ExportSeaInput",
+    "qualname": "ExportSeaInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 785,
+    "signature": "class ExportSeaInput",
+    "doc": "Input for exporting a result handle to a ``.sea`` file."
+  },
+  {
+    "kind": "class",
+    "name": "FAIRChemMDCalculator",
+    "qualname": "FAIRChemMDCalculator",
+    "path": "src/pyslice/md/molecular_dynamics.py",
+    "source_lineno": 1130,
+    "signature": "class FAIRChemMDCalculator",
+    "doc": "Molecular dynamics calculator using FAIRChem force fields."
+  },
+  {
+    "kind": "function",
+    "name": "fetch_cif",
+    "qualname": "fetch_cif",
+    "path": "src/pyslice/io/databases.py",
+    "source_lineno": 346,
+    "signature": "fetch_cif(provider, entry_id, output_dir, filename, api_key)",
+    "doc": "Download one database entry as a CIF file."
+  },
+  {
+    "kind": "class",
+    "name": "FetchStructureInput",
+    "qualname": "FetchStructureInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 184,
+    "signature": "class FetchStructureInput",
+    "doc": "Input for downloading a database entry as a CIF (and optionally loading it)."
+  },
+  {
+    "kind": "function",
+    "name": "first_bragg_g",
+    "qualname": "first_bragg_g",
+    "path": "src/pyslice/io/build.py",
+    "source_lineno": 383,
+    "signature": "first_bragg_g(box_matrix, max_index, in_plane)",
+    "doc": "Return the magnitude of the smallest non-zero reciprocal vector."
+  },
+  {
+    "kind": "class",
+    "name": "GeneralMetadata",
+    "qualname": "GeneralMetadata",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 567,
+    "signature": "class GeneralMetadata",
+    "doc": ""
+  },
+  {
+    "kind": "class",
+    "name": "GeneralMetadata",
+    "qualname": "GeneralMetadata",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 567,
+    "signature": "class GeneralMetadata",
+    "doc": ""
+  },
+  {
+    "kind": "function",
+    "name": "generate_uuid",
+    "qualname": "generate_uuid",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 39,
+    "signature": "generate_uuid()",
+    "doc": "Generate a new UUID string."
+  },
+  {
+    "kind": "function",
+    "name": "generate_uuid",
+    "qualname": "generate_uuid",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 39,
+    "signature": "generate_uuid()",
+    "doc": "Generate a new UUID string."
+  },
+  {
+    "kind": "function",
+    "name": "get_index_or_none",
+    "qualname": "get_index_or_none",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 97,
+    "signature": "get_index_or_none(list_in, value)",
+    "doc": ""
+  },
+  {
+    "kind": "function",
+    "name": "get_index_or_none",
+    "qualname": "get_index_or_none",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 97,
+    "signature": "get_index_or_none(list_in, value)",
+    "doc": ""
+  },
+  {
+    "kind": "function",
+    "name": "get_property_dict",
+    "qualname": "get_property_dict",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 149,
+    "signature": "get_property_dict(obj)",
+    "doc": "Get a dictionary of an objects properties"
+  },
+  {
+    "kind": "function",
+    "name": "get_property_dict",
+    "qualname": "get_property_dict",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 149,
+    "signature": "get_property_dict(obj)",
+    "doc": "Get a dictionary of an objects properties"
+  },
+  {
+    "kind": "function",
+    "name": "get_tree_html",
+    "qualname": "get_tree_html",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 169,
+    "signature": "get_tree_html(obj, recursive_level, exclude_keys, exclude_hidden, exclude_properties, promote_itterable_keys)",
+    "doc": ""
+  },
+  {
+    "kind": "function",
+    "name": "get_tree_html",
+    "qualname": "get_tree_html",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 169,
+    "signature": "get_tree_html(obj, recursive_level, exclude_keys, exclude_hidden, exclude_properties, promote_itterable_keys)",
+    "doc": ""
+  },
+  {
+    "kind": "function",
+    "name": "get_z_from_element",
+    "qualname": "get_z_from_element",
+    "path": "src/pyslice/multislice/potentials.py",
+    "source_lineno": 45,
+    "signature": "get_z_from_element(element)",
+    "doc": "Return atomic number (Z) for an element symbol."
+  },
+  {
+    "kind": "function",
+    "name": "grid_from_trajectory",
+    "qualname": "grid_from_trajectory",
+    "path": "src/pyslice/multislice/potentials.py",
+    "source_lineno": 143,
+    "signature": "grid_from_trajectory(trajectory, sampling, slice_thickness, backend)",
+    "doc": "Build coordinate grids from a trajectory box matrix."
+  },
+  {
+    "kind": "class",
+    "name": "HAADFData",
+    "qualname": "HAADFData",
+    "path": "src/pyslice/postprocessing/haadf_data.py",
+    "source_lineno": 21,
+    "signature": "class HAADFData",
+    "doc": "Data structure for HAADF (High Angle Annular Dark Field) imaging data."
+  },
+  {
+    "kind": "class",
+    "name": "HandleInput",
+    "qualname": "HandleInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 113,
+    "signature": "class HandleInput",
+    "doc": "Input referencing one registered object handle."
+  },
+  {
+    "kind": "function",
+    "name": "kirkland_form_factor",
+    "qualname": "kirkland_form_factor",
+    "path": "src/pyslice/multislice/potentials.py",
+    "source_lineno": 111,
+    "signature": "kirkland_form_factor(qsq, Z, kirkland_params, backend)",
+    "doc": "Compute the Kirkland electron scattering form factor for element Z."
+  },
+  {
+    "kind": "function",
+    "name": "load",
+    "qualname": "load",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 527,
+    "signature": "load(file_path)",
+    "doc": "Load a SEASerializable object from a .sea or .pkl file."
+  },
+  {
+    "kind": "function",
+    "name": "load",
+    "qualname": "load",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 527,
+    "signature": "load(file_path)",
+    "doc": "Load a SEASerializable object from a .sea or .pkl file."
+  },
+  {
+    "kind": "function",
+    "name": "load_kirkland",
+    "qualname": "load_kirkland",
+    "path": "src/pyslice/multislice/potentials.py",
+    "source_lineno": 94,
+    "signature": "load_kirkland(backend)",
+    "doc": "Return an independent parameter array on the requested backend."
+  },
+  {
+    "kind": "function",
+    "name": "load_structure_from_database",
+    "qualname": "load_structure_from_database",
+    "path": "src/pyslice/io/databases.py",
+    "source_lineno": 422,
+    "signature": "load_structure_from_database(provider, entry_id, output_dir, api_key, **loader_kwargs)",
+    "doc": "Fetch a database entry and load it as a PySlice ``Trajectory``."
+  },
+  {
+    "kind": "class",
+    "name": "Loader",
+    "qualname": "Loader",
+    "path": "src/pyslice/io/loader.py",
+    "source_lineno": 92,
+    "signature": "class Loader",
+    "doc": "Load a file or ASE object into the internal ``Trajectory`` representation."
+  },
+  {
+    "kind": "class",
+    "name": "LoadStructureInput",
+    "qualname": "LoadStructureInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 214,
+    "signature": "class LoadStructureInput",
+    "doc": "Input for loading a structure or trajectory file."
+  },
+  {
+    "kind": "function",
+    "name": "m_effective",
+    "qualname": "m_effective",
+    "path": "src/pyslice/multislice/multislice.py",
+    "source_lineno": 35,
+    "signature": "m_effective(eV)",
+    "doc": "Relativistic effective electron mass at kinetic energy eV."
+  },
+  {
+    "kind": "function",
+    "name": "main",
+    "qualname": "main",
+    "path": "src/pyslice/mcp/server.py",
+    "source_lineno": 285,
+    "signature": "main()",
+    "doc": "Run the MCP server in stdio mode."
+  },
+  {
+    "kind": "function",
+    "name": "make_backend",
+    "qualname": "make_backend",
+    "path": "src/pyslice/backend.py",
+    "source_lineno": 730,
+    "signature": "make_backend(device, precision)",
+    "doc": "Return the appropriate backend based on environment and availability."
+  },
+  {
+    "kind": "class",
+    "name": "MDCalculator",
+    "qualname": "MDCalculator",
+    "path": "src/pyslice/md/molecular_dynamics.py",
+    "source_lineno": 138,
+    "signature": "class MDCalculator",
+    "doc": "Base class for molecular dynamics calculators."
+  },
+  {
+    "kind": "class",
+    "name": "MDConvergenceChecker",
+    "qualname": "MDConvergenceChecker",
+    "path": "src/pyslice/md/molecular_dynamics.py",
+    "source_lineno": 37,
+    "signature": "class MDConvergenceChecker",
+    "doc": "Checks for MD equilibration/convergence based on multiple criteria."
+  },
+  {
+    "kind": "class",
+    "name": "MultisliceCalculator",
+    "qualname": "MultisliceCalculator",
+    "path": "src/pyslice/multislice/calculators.py",
+    "source_lineno": 30,
+    "signature": "class MultisliceCalculator",
+    "doc": "Configure and run multislice electron-scattering simulations."
+  },
+  {
+    "kind": "class",
+    "name": "NumpyBackend",
+    "qualname": "NumpyBackend",
+    "path": "src/pyslice/backend.py",
+    "source_lineno": 448,
+    "signature": "class NumpyBackend",
+    "doc": "Pure NumPy backend. No device concept; always CPU float64."
+  },
+  {
+    "kind": "class",
+    "name": "ORBMDCalculator",
+    "qualname": "ORBMDCalculator",
+    "path": "src/pyslice/md/molecular_dynamics.py",
+    "source_lineno": 819,
+    "signature": "class ORBMDCalculator",
+    "doc": "Molecular dynamics calculator using ORB force fields."
+  },
+  {
+    "kind": "function",
+    "name": "orthogonal_supercell_matrix",
+    "qualname": "orthogonal_supercell_matrix",
+    "path": "src/pyslice/io/build.py",
+    "source_lineno": 109,
+    "signature": "orthogonal_supercell_matrix(cell, max_index)",
+    "doc": "Find an integer in-plane supercell matrix that orthogonalizes a cell."
+  },
+  {
+    "kind": "class",
+    "name": "PlanSimulationInput",
+    "qualname": "PlanSimulationInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 663,
+    "signature": "class PlanSimulationInput",
+    "doc": "Structured simulation request for the prompt\u2192simulation planner."
+  },
+  {
+    "kind": "class",
+    "name": "Potential",
+    "qualname": "Potential",
+    "path": "src/pyslice/multislice/potentials.py",
+    "source_lineno": 189,
+    "signature": "class Potential",
+    "doc": "Projected electrostatic potential computed via the Kirkland parameterisation."
+  },
+  {
+    "kind": "class",
+    "name": "PreviewPotentialInput",
+    "qualname": "PreviewPotentialInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 596,
+    "signature": "class PreviewPotentialInput",
+    "doc": "Input for rendering the projected potential of a structure."
+  },
+  {
+    "kind": "class",
+    "name": "PrismProbe",
+    "qualname": "PrismProbe",
+    "path": "src/pyslice/multislice/multislice.py",
+    "source_lineno": 695,
+    "signature": "class PrismProbe",
+    "doc": "PRISM algorithm probe representation."
+  },
+  {
+    "kind": "class",
+    "name": "Probe",
+    "qualname": "Probe",
+    "path": "src/pyslice/multislice/multislice.py",
+    "source_lineno": 165,
+    "signature": "class Probe",
+    "doc": "Electron probe wavefunction for multislice calculations."
+  },
+  {
+    "kind": "function",
+    "name": "Propagate",
+    "qualname": "Propagate",
+    "path": "src/pyslice/multislice/multislice.py",
+    "source_lineno": 993,
+    "signature": "Propagate(probe, potential, backend, device, progress, onthefly, store_all_slices, stored_slice_indices, _operators)",
+    "doc": "Multislice wave propagation (Kirkland 2010, \u00a76.5)."
+  },
+  {
+    "kind": "class",
+    "name": "PySliceSerial",
+    "qualname": "PySliceSerial",
+    "path": "src/pyslice/data/pyslice_serial.py",
+    "source_lineno": 32,
+    "signature": "class PySliceSerial",
+    "doc": "Mixin class providing generalized HDF5/SEA serialization for PySlice data classes."
+  },
+  {
+    "kind": "class",
+    "name": "PySliceService",
+    "qualname": "PySliceService",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 837,
+    "signature": "class PySliceService",
+    "doc": "Stateful service used by the PySlice MCP tools."
+  },
+  {
+    "kind": "function",
+    "name": "reciprocal_cell",
+    "qualname": "reciprocal_cell",
+    "path": "src/pyslice/io/build.py",
+    "source_lineno": 355,
+    "signature": "reciprocal_cell(box_matrix)",
+    "doc": "Return the reciprocal lattice of a cell in cycles/\u00c5 (no 2\u03c0)."
+  },
+  {
+    "kind": "function",
+    "name": "register_resolver",
+    "qualname": "register_resolver",
+    "path": "src/pyslice/data/seashell.py",
+    "source_lineno": 225,
+    "signature": "register_resolver(type_name, resolver)",
+    "doc": "Register how one PySlice type resolves to a sea-eco container."
+  },
+  {
+    "kind": "class",
+    "name": "RenderSignalInput",
+    "qualname": "RenderSignalInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 720,
+    "signature": "class RenderSignalInput",
+    "doc": "Input for rendering a result handle with sea-eco plotting."
+  },
+  {
+    "kind": "function",
+    "name": "require_sea",
+    "qualname": "require_sea",
+    "path": "src/pyslice/data/seashell.py",
+    "source_lineno": 163,
+    "signature": "require_sea(feature)",
+    "doc": "Raise an actionable error when sea-eco is required but missing."
+  },
+  {
+    "kind": "function",
+    "name": "resolve",
+    "qualname": "resolve",
+    "path": "src/pyslice/data/seashell.py",
+    "source_lineno": 255,
+    "signature": "resolve(obj, **kwargs)",
+    "doc": "Return ``obj`` as a sea-eco container, resolving implicitly."
+  },
+  {
+    "kind": "class",
+    "name": "ResponseFormat",
+    "qualname": "ResponseFormat",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 28,
+    "signature": "class ResponseFormat",
+    "doc": "Supported MCP response formats."
+  },
+  {
+    "kind": "class",
+    "name": "RunMDInput",
+    "qualname": "RunMDInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 334,
+    "signature": "class RunMDInput",
+    "doc": "Input for running molecular dynamics with an ML potential."
+  },
+  {
+    "kind": "class",
+    "name": "RunMultisliceInput",
+    "qualname": "RunMultisliceInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 455,
+    "signature": "class RunMultisliceInput",
+    "doc": "Input for executing a configured multislice calculation."
+  },
+  {
+    "kind": "function",
+    "name": "safe_decode",
+    "qualname": "safe_decode",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 54,
+    "signature": "safe_decode(value)",
+    "doc": "Safely decode bytes and numpy values to native Python objects."
+  },
+  {
+    "kind": "function",
+    "name": "safe_decode",
+    "qualname": "safe_decode",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 54,
+    "signature": "safe_decode(value)",
+    "doc": "Safely decode bytes and numpy values to native Python objects."
+  },
+  {
+    "kind": "function",
+    "name": "safe_encode",
+    "qualname": "safe_encode",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 75,
+    "signature": "safe_encode(value)",
+    "doc": "Safely encode Python values (including numpy types) for HDF5 attributes."
+  },
+  {
+    "kind": "function",
+    "name": "safe_encode",
+    "qualname": "safe_encode",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 75,
+    "signature": "safe_encode(value)",
+    "doc": "Safely encode Python values (including numpy types) for HDF5 attributes."
+  },
+  {
+    "kind": "function",
+    "name": "sea_databases",
+    "qualname": "sea_databases",
+    "path": "src/pyslice/data/seashell.py",
+    "source_lineno": 191,
+    "signature": "sea_databases()",
+    "doc": "Return sea-eco's database importers, the backend of structure retrieval."
+  },
+  {
+    "kind": "function",
+    "name": "search_structures",
+    "qualname": "search_structures",
+    "path": "src/pyslice/io/databases.py",
+    "source_lineno": 172,
+    "signature": "search_structures(provider, formula, elements, limit, api_key)",
+    "doc": "Search a crystal-structure database for matching entries."
+  },
+  {
+    "kind": "class",
+    "name": "SearchStructuresInput",
+    "qualname": "SearchStructuresInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 157,
+    "signature": "class SearchStructuresInput",
+    "doc": "Input for searching a crystal-structure database."
+  },
+  {
+    "kind": "class",
+    "name": "SEASerializable",
+    "qualname": "SEASerializable",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 219,
+    "signature": "class SEASerializable",
+    "doc": "Base class for objects that can be serialized to/from HDF5."
+  },
+  {
+    "kind": "class",
+    "name": "SEASerializable",
+    "qualname": "SEASerializable",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 219,
+    "signature": "class SEASerializable",
+    "doc": "Base class for objects that can be serialized to/from HDF5."
+  },
+  {
+    "kind": "function",
+    "name": "SED",
+    "qualname": "SED",
+    "path": "src/pyslice/multislice/sed.py",
+    "source_lineno": 13,
+    "signature": "SED(avg, displacements, kvec, backend, v_xyz, bs)",
+    "doc": "Compute Spectral Energy Density \u03a6(k, \u03c9)."
+  },
+  {
+    "kind": "class",
+    "name": "SEDCalculator",
+    "qualname": "SEDCalculator",
+    "path": "src/pyslice/multislice/calculators.py",
+    "source_lineno": 919,
+    "signature": "class SEDCalculator",
+    "doc": "Experimental atomic spectral-energy-density calculator."
+  },
+  {
+    "kind": "class",
+    "name": "SEDData",
+    "qualname": "SEDData",
+    "path": "src/pyslice/postprocessing/tacaw_data.py",
+    "source_lineno": 934,
+    "signature": "class SEDData",
+    "doc": "SED (Spectral Energy Density) results."
+  },
+  {
+    "kind": "class",
+    "name": "SetupMultisliceInput",
+    "qualname": "SetupMultisliceInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 382,
+    "signature": "class SetupMultisliceInput",
+    "doc": "Input for configuring a multislice calculation."
+  },
+  {
+    "kind": "class",
+    "name": "Signal",
+    "qualname": "Signal",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 1189,
+    "signature": "class Signal",
+    "doc": ""
+  },
+  {
+    "kind": "class",
+    "name": "Signal",
+    "qualname": "Signal",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 1189,
+    "signature": "class Signal",
+    "doc": ""
+  },
+  {
+    "kind": "function",
+    "name": "signal_defaults",
+    "qualname": "signal_defaults",
+    "path": "src/pyslice/data/seashell.py",
+    "source_lineno": 315,
+    "signature": "signal_defaults()",
+    "doc": "Return the attribute defaults ``Signal.__init__`` would establish."
+  },
+  {
+    "kind": "class",
+    "name": "SignalSet",
+    "qualname": "SignalSet",
+    "path": "src/pyslice/data/ALSONOTsignal.py",
+    "source_lineno": 1682,
+    "signature": "class SignalSet",
+    "doc": ""
+  },
+  {
+    "kind": "class",
+    "name": "SignalSet",
+    "qualname": "SignalSet",
+    "path": "src/pyslice/data/NOTsignal.py",
+    "source_lineno": 1682,
+    "signature": "class SignalSet",
+    "doc": ""
+  },
+  {
+    "kind": "class",
+    "name": "SimulationGoal",
+    "qualname": "SimulationGoal",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 54,
+    "signature": "class SimulationGoal",
+    "doc": "Simulation goals understood by ``pyslice_suggest_parameters``."
+  },
+  {
+    "kind": "function",
+    "name": "source_files_version",
+    "qualname": "source_files_version",
+    "path": "src/pyslice/backend.py",
+    "source_lineno": 16,
+    "signature": "source_files_version(paths, length)",
+    "doc": "Short content hash of the given source files."
+  },
+  {
+    "kind": "class",
+    "name": "SpectrumImageInput",
+    "qualname": "SpectrumImageInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 547,
+    "signature": "class SpectrumImageInput",
+    "doc": "Input for building a real-space map at one phonon frequency."
+  },
+  {
+    "kind": "class",
+    "name": "StrictModel",
+    "qualname": "StrictModel",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 89,
+    "signature": "class StrictModel",
+    "doc": "Pydantic base model for PySlice MCP tool inputs."
+  },
+  {
+    "kind": "class",
+    "name": "SuggestParametersInput",
+    "qualname": "SuggestParametersInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 291,
+    "signature": "class SuggestParametersInput",
+    "doc": "Input for physics-based multislice parameter suggestions."
+  },
+  {
+    "kind": "class",
+    "name": "TACAWData",
+    "qualname": "TACAWData",
+    "path": "src/pyslice/postprocessing/tacaw_data.py",
+    "source_lineno": 112,
+    "signature": "class TACAWData",
+    "doc": "TACAW EELS results: (probe_positions, frequency, kx, ky)."
+  },
+  {
+    "kind": "class",
+    "name": "TACAWSpectrumInput",
+    "qualname": "TACAWSpectrumInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 526,
+    "signature": "class TACAWSpectrumInput",
+    "doc": "Input for extracting a k-integrated TACAW spectrum."
+  },
+  {
+    "kind": "function",
+    "name": "to_cpu",
+    "qualname": "to_cpu",
+    "path": "src/pyslice/backend.py",
+    "source_lineno": 53,
+    "signature": "to_cpu(x)",
+    "doc": "Move a tensor/array to CPU, preserving its array library when possible."
+  },
+  {
+    "kind": "function",
+    "name": "to_numpy",
+    "qualname": "to_numpy",
+    "path": "src/pyslice/backend.py",
+    "source_lineno": 64,
+    "signature": "to_numpy(x)",
+    "doc": "Convert any array-like to a CPU NumPy array."
+  },
+  {
+    "kind": "class",
+    "name": "TorchBackend",
+    "qualname": "TorchBackend",
+    "path": "src/pyslice/backend.py",
+    "source_lineno": 520,
+    "signature": "class TorchBackend",
+    "doc": "PyTorch backend with automatic device detection."
+  },
+  {
+    "kind": "class",
+    "name": "Trajectory",
+    "qualname": "Trajectory",
+    "path": "src/pyslice/multislice/trajectory.py",
+    "source_lineno": 11,
+    "signature": "class Trajectory",
+    "doc": "Molecular trajectory data used by PySlice simulations."
+  },
+  {
+    "kind": "function",
+    "name": "trajectory_to_ase",
+    "qualname": "trajectory_to_ase",
+    "path": "src/pyslice/io/build.py",
+    "source_lineno": 71,
+    "signature": "trajectory_to_ase(trajectory, frame)",
+    "doc": "Convert one trajectory frame to ASE atoms with element-symbol types."
+  },
+  {
+    "kind": "function",
+    "name": "trajectory_to_atomic_structure",
+    "qualname": "trajectory_to_atomic_structure",
+    "path": "src/pyslice/data/atomic_structure.py",
+    "source_lineno": 24,
+    "signature": "trajectory_to_atomic_structure(trajectory, name, kind, source, build, validate)",
+    "doc": "Build a marked ``atomic-structure`` collection from a trajectory."
+  },
+  {
+    "kind": "class",
+    "name": "TrajectoryOperation",
+    "qualname": "TrajectoryOperation",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 238,
+    "signature": "class TrajectoryOperation",
+    "doc": "One structure-building operation for ``pyslice_transform_trajectory``."
+  },
+  {
+    "kind": "class",
+    "name": "TransformTrajectoryInput",
+    "qualname": "TransformTrajectoryInput",
+    "path": "src/pyslice/mcp/service.py",
+    "source_lineno": 270,
+    "signature": "class TransformTrajectoryInput",
+    "doc": "Input for applying trajectory transforms in sequence."
+  },
+  {
+    "kind": "function",
+    "name": "wavelength",
+    "qualname": "wavelength",
+    "path": "src/pyslice/multislice/multislice.py",
+    "source_lineno": 46,
+    "signature": "wavelength(eV, backend)",
+    "doc": "Relativistic de Broglie wavelength in Angstroms."
+  },
+  {
+    "kind": "class",
+    "name": "WFData",
+    "qualname": "WFData",
+    "path": "src/pyslice/postprocessing/wf_data.py",
+    "source_lineno": 16,
+    "signature": "class WFData",
+    "doc": "Wavefunction data with format: (probe_positions, frame, kx, ky, layer)."
+  }
+]
