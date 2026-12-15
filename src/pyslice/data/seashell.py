@@ -222,6 +222,42 @@ def sea_databases() -> Any:
     return databases
 
 
+def pipeline_node(callable: Callable[..., Any], **options: Any) -> Any:
+    """Wrap a PySlice function as a sea-eco :class:`PipelineNode`.
+
+    PySlice's nodes (:mod:`pyslice.nodes`) are built through this accessor, so
+    this module stays PySlice's one sea-eco import site. The import is lazy:
+    sea-eco's pipeline package loads only when a node is asked for.
+
+    Parameters
+    ----------
+    callable : Callable[..., Any]
+        The function the node runs.
+    **options : Any
+        Keywords passed to ``pySEA.sea_eco.pipeline._wrappers.pipeline_node``
+        (``name``, ``category``, ``method_name``, ``unwrap_signal_inputs``,
+        ...).
+
+    Returns
+    -------
+    PipelineNode
+        The canonical node.
+
+    Raises
+    ------
+    ImportError
+        If sea-eco is missing; the message names the install command.
+
+    See Also
+    --------
+    pyslice.nodes.catalog_nodes : The nodes PySlice registers.
+    """
+    require_sea("PySlice pipeline nodes")
+    from pySEA.sea_eco.pipeline._wrappers import pipeline_node as _pipeline_node
+
+    return _pipeline_node(callable, **options)
+
+
 def register_resolver(type_name: str, resolver: Callable[..., Any]) -> None:
     """Register how one PySlice type resolves to a sea-eco container.
 

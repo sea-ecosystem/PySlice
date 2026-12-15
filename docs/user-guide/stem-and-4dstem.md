@@ -68,3 +68,21 @@ cube = intensity.reshape(
 ).swapaxes(0, 1)
 # (scan_x, scan_y, kx, ky)
 ```
+
+## As a pipeline step
+
+With sea-eco installed, `pyslice.nodes.simulate_stem_haadf` is a sea-eco
+pipeline node in the `simulation` category, so the pipeline editor and
+Poseidon's Campaign list it beside every other node. It reads a marked
+`atomic-structure` collection (`trajectory.sea`, or a structure from
+sea-Sculpt), and returns the HAADF image as a plain calibrated Signal:
+
+```python
+from pyslice.nodes import catalog_nodes
+
+node = catalog_nodes()["simulate_stem_haadf"]
+image = node.execute(trajectory.sea, scan_pixels=16, adf_inner_mrad=60, adf_outer_mrad=150)
+```
+
+Its defaults (0.05 Å sampling, 60 to 150 mrad) keep the detector inside the
+wave's bandwidth; coarser sampling needs smaller angles (see above).
