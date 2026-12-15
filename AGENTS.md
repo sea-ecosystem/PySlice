@@ -63,6 +63,10 @@ Loader → Trajectory → (optional MD: ORBMDCalculator/FAIRChemMDCalculator)
   (timestep in **fs**; equilibration → production; no cancel hook).
 - `src/pyslice/postprocessing/{wf_data,haadf_data,tacaw_data}.py` — result
   Signals with `.to_sea()`/`.load()`.
+- `src/pyslice/nodes.py` — sea-eco pipeline nodes (`simulate_stem_haadf`,
+  category `simulation`), registered through the `pysea.sea_eco.pipeline_nodes`
+  entry point; built via `seashell.pipeline_node`. Reads structures with
+  `atomic_structure_to_trajectory`.
 - `src/pyslice/data/seashell.py` — **the only module that imports sea-eco**.
   The resolution layer: real containers or dummy stand-ins, `resolve()`,
   `register_resolver()`, `adopt_signal_state()`.
@@ -170,7 +174,7 @@ subagents are the workers. The parameter physics lives ONCE, in
 ## Testing
 
 ```bash
-python -m pytest -q tests/test_*.py tests/04_adf_calculator.py tests/18_cache_output_api.py tests/25_review_regressions.py tests/27_mcp_service.py tests/28_databases.py tests/29_slab_builder.py tests/30_plan_simulation.py tests/31_sea_file_export.py tests/32_seashell_resolution.py
+python -m pytest -q tests/test_*.py tests/04_adf_calculator.py tests/18_cache_output_api.py tests/25_review_regressions.py tests/27_mcp_service.py tests/28_databases.py tests/29_slab_builder.py tests/30_plan_simulation.py tests/31_sea_file_export.py tests/32_seashell_resolution.py tests/34_pipeline_nodes.py
 ```
 
 The numbered regression files must be named explicitly for pytest discovery.

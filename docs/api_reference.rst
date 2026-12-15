@@ -15,6 +15,12 @@ The data layer
 .. automodule:: pyslice.data.atomic_structure
    :members:
 
+Pipeline nodes
+--------------
+
+.. automodule:: pyslice.nodes
+   :members:
+
 Structure input and building
 ----------------------------
 

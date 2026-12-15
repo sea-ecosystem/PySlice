@@ -192,3 +192,169 @@ def trajectory_to_atomic_structure(
     )
     return mark_atomic_structure(structure, validate=validate)
 
+
+
+#: Value units an atomic-structure length may carry, and their scale to Å.
+_LENGTH_SCALE_TO_ANGSTROM: Dict[str, float] = {
+    **dict.fromkeys(("A", "Å", "angstrom", "Angstrom", "ångström"), 1.0),
+    **dict.fromkeys(("nm", "nanometer", "nanometers", "nanometre", "nanometres"), 10.0),
+}
+_VELOCITY_SCALE_TO_ANGSTROM_PER_PS: Dict[str, float] = {"Å/ps": 1.0, "nm/ps": 10.0}
+
+
+def _value_scale(signal: Any, label: str, scales: Dict[str, float]) -> float:
+    """Return the factor from a member's value units into PySlice's units.
+
+    Parameters
+    ----------
+    signal : Signal
+        A member carrying exactly one scalar value quantity.
+    label : str
+        Member path named in the error message, such as ``"atoms.position"``.
+    scales : dict[str, float]
+        Accepted unit spellings and their factors.
+
+    Returns
+    -------
+    float
+        Multiplicative factor from the stored values to PySlice's units.
+
+    Raises
+    ------
+    ValueError
+        If the member has no single value unit, or one not in ``scales``.
+    """
+    quantities = getattr(signal, "signal_quantities", None)
+    units = None if quantities is None or len(quantities) != 1 else getattr(quantities[0], "units", None)
+    if units not in scales:
+        raise ValueError(
+            f"{label} value units must be one of {sorted(set(scales))} for PySlice; found {units!r}."
+        )
+    return scales[units]
+
+
+def require_known_elements(atom_types: Any) -> None:
+    """Refuse element symbols PySlice has no scattering potential for.
+
+    Parameters
+    ----------
+    atom_types : Sequence[str]
+        One element symbol per atom.
+
+    Returns
+    -------
+    None
+
+    Raises
+    ------
+    ValueError
+        If any symbol is not a real element, for example the fictitious
+        ``Mk`` of sea-eco's example material Mockite.
+    """
+    from ..multislice.potentials import get_z_from_element
+
+    unknown = []
+    for symbol in dict.fromkeys(str(item) for item in atom_types):
+        try:
+            get_z_from_element(symbol)
+        except ValueError:
+            unknown.append(symbol)
+    if unknown:
+        listed = ", ".join(repr(symbol) for symbol in unknown)
+        verb = "is not an element symbol" if len(unknown) == 1 else "are not element symbols"
+        mockite = " sea-eco's example material Mockite is fictitious." if "Mk" in unknown else ""
+        raise ValueError(
+            f"PySlice cannot simulate this structure: {listed} {verb}.{mockite} "
+            "Use a structure made of real elements."
+        )
+
+
+def atomic_structure_to_trajectory(structure: Any) -> Any:
+    """Read a marked ``atomic-structure`` collection as a PySlice trajectory.
+
+    The reverse of :func:`trajectory_to_atomic_structure`. Lengths are
+    converted to Å and velocities to Å/ps from the members' own value units
+    (sea-Sculpt writes nanometres); the input is never modified. A static
+    structure gives a one-frame trajectory with timestep 0; a ``time``
+    context must be calibrated in ps and uniformly spaced.
+
+    Parameters
+    ----------
+    structure : SignalCollection
+        A collection marked ``signal-containers`` / ``atomic-structure`` v1.
+
+    Returns
+    -------
+    pyslice.multislice.trajectory.Trajectory
+        Positions and cell in Å, velocities in Å/ps, timestep in ps.
+
+    Raises
+    ------
+    ImportError
+        If sea-eco is not installed.
+    ValueError
+        If the collection is not a valid atomic structure, its axes, units or
+        time samples are not what PySlice reads, or it holds an element PySlice
+        has no potential for.
+
+    See Also
+    --------
+    trajectory_to_atomic_structure : The forward resolution.
+    pyslice.io.build.orthogonalize_trajectory : Make the cell multislice-ready.
+    """
+    seashell.require_sea("Reading an atomic structure")
+    from ..multislice.trajectory import Trajectory
+
+    if not isinstance(structure, seashell.SignalCollection):
+        raise ValueError("PySlice reads an atomic structure from a SignalCollection.")
+    seashell.validate_atomic_structure(structure)
+    if (
+        getattr(structure, "schema_id", None) != "signal-containers"
+        or getattr(structure, "schema_profile", None) != "atomic-structure"
+        or getattr(structure, "schema_version", None) != 1
+    ):
+        raise ValueError("The collection is not marked signal-containers atomic-structure version 1.")
+    atoms = structure["atoms"]
+    position = atoms["position"]
+    cell = structure["cell"]["cell"]
+    names = position.dimensions.get_names()
+    if names not in (["atom", "coordinate"], ["time", "atom", "coordinate"]) or cell.dimensions.get_names() != [
+        "cell_vector",
+        "coordinate",
+    ]:
+        raise ValueError("Atomic position or cell axes are not (time,) atom, coordinate and cell_vector, coordinate.")
+    positions = np.asarray(position.data, dtype=float)
+    if names == ["atom", "coordinate"]:
+        positions = positions[np.newaxis, ...]
+        timestep = 0.0
+    else:
+        time_axis = position.dimensions[0]
+        times = np.asarray(time_axis.values, dtype=float)
+        steps = np.diff(times)
+        if time_axis.units != "ps" or times.size != positions.shape[0]:
+            raise ValueError("A trajectory's time axis must be calibrated in ps.")
+        if steps.size == 0 or not np.all(np.isfinite(steps)) or np.any(steps <= 0) or not np.allclose(steps, steps[0]):
+            raise ValueError("A trajectory's time samples must be uniformly spaced.")
+        timestep = float(steps[0])
+    positions = positions * _value_scale(position, "atoms.position", _LENGTH_SCALE_TO_ANGSTROM)
+    velocities = np.zeros_like(positions)
+    try:
+        velocity = atoms["velocity"]
+    except (KeyError, IndexError):
+        velocity = None
+    if velocity is not None:
+        if velocity.dimensions.get_names() != names:
+            raise ValueError("atoms.velocity must use the same axes as atoms.position.")
+        velocities = np.asarray(velocity.data, dtype=float)
+        if names == ["atom", "coordinate"]:
+            velocities = velocities[np.newaxis, ...]
+        velocities = velocities * _value_scale(velocity, "atoms.velocity", _VELOCITY_SCALE_TO_ANGSTROM_PER_PS)
+    atom_types = [str(item) for item in np.asarray(atoms["element"].data).tolist()]
+    require_known_elements(atom_types)
+    return Trajectory(
+        atom_types=np.asarray(atom_types),
+        positions=positions,
+        velocities=velocities,
+        box_matrix=np.asarray(cell.data, dtype=float) * _value_scale(cell, "cell.cell", _LENGTH_SCALE_TO_ANGSTROM),
+        timestep=timestep,
+    )

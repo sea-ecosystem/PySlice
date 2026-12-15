@@ -431,3 +431,124 @@ def first_bragg_g(box_matrix: np.ndarray, max_index: int = 3, in_plane: bool = T
         g = float(np.linalg.norm(np.array([h, k, l]) @ recip))
         best = min(best, g)
     return best
+
+
+def orthogonalize_trajectory(trajectory: Any) -> Tuple[Any, bool]:
+    """Return an axis-aligned periodic copy of a trajectory for multislice.
+
+    The multislice grid reads only the box diagonal, so a non-orthogonal
+    crystallographic cell is expanded to the minimal integer in-plane
+    supercell (:func:`orthogonal_supercell_matrix`) and rotated so its first
+    vector lies on +x. Every frame gets the same transform and atom order;
+    the input is never modified.
+
+    Parameters
+    ----------
+    trajectory : pyslice.multislice.trajectory.Trajectory
+        Structure or trajectory in Å.
+
+    Returns
+    -------
+    tuple[Trajectory, bool]
+        The axis-aligned trajectory, and whether it had to be transformed
+        (``False`` returns the input itself).
+
+    Raises
+    ------
+    ValueError
+        If no axis-aligned periodic supercell can be formed, the trajectory
+        has no frames, or the atom order changes between frames.
+
+    See Also
+    --------
+    orthogonal_supercell_matrix : The in-plane supercell search.
+    build_slab : Builds orthogonal slabs from the start.
+    """
+    from ase import Atoms
+    from ase.build import make_supercell
+
+    from ..multislice.trajectory import Trajectory
+
+    cell = np.asarray(trajectory.box_matrix, dtype=float)
+    scale = max(1.0, float(np.abs(cell).max()))
+    if np.allclose(cell, np.diag(np.diag(cell)), atol=1e-8 * scale):
+        return trajectory, False
+    transform = orthogonal_supercell_matrix(cell)
+    transformed = transform @ cell
+    angle = -float(np.arctan2(transformed[0, 1], transformed[0, 0]))
+    rotation = np.asarray(
+        [[math.cos(angle), -math.sin(angle), 0.0], [math.sin(angle), math.cos(angle), 0.0], [0.0, 0.0, 1.0]]
+    )
+    rotated = transformed @ rotation.T
+    diagonal = np.diag(np.diag(rotated))
+    if np.any(np.diag(diagonal) <= 0.0) or not np.allclose(rotated, diagonal, atol=1e-8 * scale):
+        raise ValueError("No axis-aligned periodic supercell could be formed from this cell.")
+    positions, velocities, atom_types = [], [], None
+    for index in range(int(trajectory.n_frames)):
+        frame = Atoms(
+            symbols=[str(item) for item in np.asarray(trajectory.atom_types).tolist()],
+            positions=np.asarray(trajectory.positions[index], dtype=float),
+            cell=cell,
+            pbc=True,
+        )
+        frame.set_velocities(np.asarray(trajectory.velocities[index], dtype=float))
+        expanded = make_supercell(frame, transform)
+        positions.append(np.mod(np.asarray(expanded.positions, dtype=float) @ rotation.T, np.diag(diagonal)))
+        velocities.append(np.asarray(expanded.get_velocities(), dtype=float) @ rotation.T)
+        symbols = np.asarray(expanded.get_chemical_symbols())
+        if atom_types is None:
+            atom_types = symbols
+        elif not np.array_equal(atom_types, symbols):
+            raise ValueError("The supercell's atom order changed between frames.")
+    if atom_types is None:
+        raise ValueError("The trajectory has no frames.")
+    return (
+        Trajectory(
+            atom_types=atom_types,
+            positions=np.asarray(positions),
+            velocities=np.asarray(velocities),
+            box_matrix=diagonal,
+            timestep=float(trajectory.timestep),
+        ),
+        True,
+    )
+
+
+def centered_scan_grid(box_matrix: np.ndarray, scan_pixels: int) -> Tuple[list, list]:
+    """Return probe x and y positions for a square scan of the whole cell.
+
+    Each axis has ``scan_pixels`` positions a half step in from the cell
+    edge, so the periodic boundary is not sampled twice.
+
+    Parameters
+    ----------
+    box_matrix : numpy.ndarray
+        3x3 cell in Å; its first two diagonal lengths are scanned.
+    scan_pixels : int
+        Probe positions per axis, at least 1.
+
+    Returns
+    -------
+    tuple[list[float], list[float]]
+        ``probe_xs`` and ``probe_ys`` for :meth:`MultisliceCalculator.setup`.
+
+    Raises
+    ------
+    ValueError
+        If ``scan_pixels`` is below 1, or an in-plane cell length is not a
+        positive finite number.
+
+    Examples
+    --------
+    >>> centered_scan_grid(np.diag([4.0, 2.0, 3.0]), 2)
+    ([1.0, 3.0], [0.5, 1.5])
+    """
+    if int(scan_pixels) < 1:
+        raise ValueError("scan_pixels must be at least 1.")
+    lengths = np.linalg.norm(np.asarray(box_matrix, dtype=float), axis=1)[:2]
+    if not np.all(np.isfinite(lengths)) or np.any(lengths <= 0):
+        raise ValueError("The cell's in-plane lengths must be positive and finite to scan it.")
+    n = int(scan_pixels)
+    return tuple(  # type: ignore[return-value]
+        (np.linspace(0.0, length, n, endpoint=False) + length / (2 * n)).tolist() for length in lengths
+    )
