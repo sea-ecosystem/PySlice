@@ -97,3 +97,24 @@ def test_node_round_trips_by_reference():
     reloaded = PipelineNode.from_json(node.to_json())
     assert reloaded.name == "simulate_stem_haadf"
     assert reloaded.category == "simulation"
+
+
+@sea_only
+def test_node_propagates_each_probe_in_a_window(gold):
+    """A probe window is recorded in the result's metadata and gives a finite image."""
+    from pyslice.nodes import simulate_stem_haadf
+
+    tiled = Loader(atoms=bulk("Au", "fcc", a=4.08, cubic=True).repeat((4, 4, 1))).load().sea
+    image = simulate_stem_haadf(tiled, probe_window_angstrom=8.0, **FAST)
+    assert np.asarray(image.data).shape == (2, 2)
+    assert np.all(np.isfinite(np.asarray(image.data)))
+    assert image.metadata.Simulation.probe_window_angstrom == 8.0
+
+
+@sea_only
+def test_node_refuses_a_negative_probe_window(gold):
+    """A negative window names the two values it may take."""
+    from pyslice.nodes import simulate_stem_haadf
+
+    with pytest.raises(ValueError, match="probe_window_angstrom"):
+        simulate_stem_haadf(gold, probe_window_angstrom=-1.0)
