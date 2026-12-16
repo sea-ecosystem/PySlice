@@ -210,6 +210,31 @@ verification** subsection linking source entry points, schemas, tests, guides,
 and AI-tool artifacts. `sea-weeds/resolution_layer.md` is the reference page
 for the seashell pattern; keep it in sync with `data/seashell.py`.
 
+## Reuse existing code before writing new code
+
+This rule binds every agent and every person working in this repository,
+whichever user's session it is. The canonical text is "Coding behavior" in
+sea-ecosystem's `src/pySEA/dev_ai_wiki/ecosystem/agent-common.md`.
+
+Before adding a function, class, node or pipeline, search for one that already
+does the step: this repo's dev wiki lookups (`method-index.json`,
+`symbol-index.json`) where it has them, this package's source searched by what
+the step does (not only by the name you would give it), and the package that
+owns the science (sea-eco for processing, sea-pearl for instrument steps,
+rayTEM for optics, PySlice for simulation). Call, extend or compose what
+exists. To adapt a node, pipeline or workflow a package supplies, load it,
+edit it, and save it to the project or the user catalog, never over the
+supplied file. It is still the same pipeline: the save gives it a new version
+SEA ID (sea-eco pipeline-editor PIPE-4), so run provenance shows exactly which
+version ran and where it is stored. Change a package's own code only when the
+task is to fix or extend that package, with a test, and never write a
+parallel version beside the existing one. Reuse never overrides this repo's dependency
+boundaries: where this package may not import a sibling, reuse within its own
+code.
+
+State in the PR description what you searched for, what you reused, and why
+anything new was needed.
+
 ## Style rules
 
 - NumPy docstring style for all new Python callables (public, private,
