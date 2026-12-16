@@ -222,11 +222,11 @@ does the step: this repo's dev wiki lookups (`method-index.json`,
 the step does (not only by the name you would give it), and the package that
 owns the science (sea-eco for processing, sea-pearl for instrument steps,
 rayTEM for optics, PySlice for simulation). Call, extend or compose what
-exists. To adapt a node, pipeline or workflow a package supplies, do not edit
-the supplied one: copy it, change the copy, and save it in the project or the
-user catalog as a new version whose `Provenance.Relations.version_ids` names
-the SEA ID it came from (sea-eco pipeline-editor PIPE-4), so run provenance
-shows what it was derived from. Change a package's own code only when the
+exists. To adapt a node, pipeline or workflow a package supplies, load it,
+edit it, and save it to the project or the user catalog, never over the
+supplied file. It is still the same pipeline: the save gives it a new version
+SEA ID (sea-eco pipeline-editor PIPE-4), so run provenance shows exactly which
+version ran and where it is stored. Change a package's own code only when the
 task is to fix or extend that package, with a test, and never write a
 parallel version beside the existing one. Reuse never overrides this repo's dependency
 boundaries: where this package may not import a sibling, reuse within its own
