@@ -22,6 +22,11 @@ import numpy as np
 from .data import seashell
 
 
+#: Probes propagated together. Chunking changes no result; it bounds the memory
+#: a large scan needs, which otherwise holds every probe's wave at once.
+_PROBES_PER_CHUNK = 256
+
+
 def simulate_stem_haadf(
     structure: Any,
     voltage_eV: float = 200_000.0,
@@ -32,6 +37,7 @@ def simulate_stem_haadf(
     scan_pixels: int = 16,
     adf_inner_mrad: float = 60.0,
     adf_outer_mrad: float = 150.0,
+    probe_window_angstrom: float = 0.0,
 ) -> Any:
     """Simulate a STEM HAADF image of an atomic structure by multislice.
 
@@ -64,6 +70,12 @@ def simulate_stem_haadf(
         Inner angle of the annular detector in mrad, by default 60.
     adf_outer_mrad : float, optional
         Outer angle of the annular detector in mrad, by default 150.
+    probe_window_angstrom : float, optional
+        Side of the square window each probe is propagated in, in Å. ``0``
+        (the default) propagates every probe over the whole cell. A window of
+        a few probe diameters (20 Å at 30 mrad and 200 kV) gives the same
+        HAADF image for a thin crystal at a fraction of the cost, because the
+        cost of a probe grows with the area it is propagated over.
 
     Returns
     -------
@@ -103,6 +115,8 @@ def simulate_stem_haadf(
         raise ValueError(
             "aperture_mrad must be non-negative; voltage, slice thickness and sampling must be positive."
         )
+    if probe_window_angstrom < 0:
+        raise ValueError("probe_window_angstrom must be 0 (whole cell) or a positive window side in Å.")
     trajectory, transformed = orthogonalize_trajectory(atomic_structure_to_trajectory(structure))
     probe_xs, probe_ys = centered_scan_grid(trajectory.box_matrix, scan_pixels)
     with tempfile.TemporaryDirectory(prefix="pyslice-node-") as scratch:
@@ -118,12 +132,16 @@ def simulate_stem_haadf(
             probe_ys=probe_ys,
             save_path=Path(scratch),
             cleanup_temp_files=True,
-            return_layers=-1,
+            return_layers=None,  # HAADF only: never hold every probe's exit wave
             cache_wavefunctions=False,
             cache_potentials=False,
             ADF=(float(adf_inner_mrad), float(adf_outer_mrad)),
+            min_dk=1.0 / float(probe_window_angstrom) if probe_window_angstrom > 0 else 0,
+            loop_probes=_PROBES_PER_CHUNK,
         )
         _wave, haadf = calculator.run()
+    if probe_window_angstrom > 0:
+        haadf.metadata.Simulation.probe_window_angstrom = float(probe_window_angstrom)
     if transformed:
         haadf.metadata.Simulation.input_cell_transform = "minimal periodic orthogonal supercell"
     return seashell.Signal(
