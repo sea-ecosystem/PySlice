@@ -136,6 +136,17 @@ def test_listening_does_not_change_the_result(argon):
     assert record.to_signals()
 
 
+def test_a_detector_beyond_the_kept_angles_is_said_at_the_start(argon):
+    heard = []
+    previous = eco.set_readings_handler(heard.append)
+    try:
+        steps.propagate_multislice(argon, **{**BEAM, "preview_inner_mrad": 90.0, "preview_outer_mrad": 150.0})
+    finally:
+        eco.set_readings_handler(previous)
+    assert "starts at 90 mrad" in heard[0]["message"]
+    assert "sampling below" in heard[0]["message"]
+
+
 def _set(pipeline, alias, **settings):
     """Set keywords of one step of a pipeline."""
     node = pipeline._resolve_node(alias)
