@@ -31,7 +31,7 @@
     "name": "adopt_signal_state",
     "qualname": "adopt_signal_state",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 346,
+    "source_lineno": 515,
     "signature": "adopt_signal_state(signal, name)",
     "doc": "Give a PySlice result object the Signal state it did not initialize."
   },
@@ -40,9 +40,18 @@
     "name": "analyze_md_trajectory",
     "qualname": "analyze_md_trajectory",
     "path": "src/pyslice/md/molecular_dynamics.py",
-    "source_lineno": 902,
+    "source_lineno": 1092,
     "signature": "analyze_md_trajectory(trajectory_file, log_file, skip_frames, output_file)",
     "doc": "Plot MD temperature and total-energy diagnostics from a production log."
+  },
+  {
+    "kind": "function",
+    "name": "annular_dark_field",
+    "qualname": "annular_dark_field",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 1046,
+    "signature": "annular_dark_field(exit_waves, inner_mrad, outer_mrad)",
+    "doc": "Sum the exit waves' intensity over an annular detector: a dark-field image."
   },
   {
     "kind": "function",
@@ -81,6 +90,15 @@
     "doc": "Return element symbols for a trajectory's atom types."
   },
   {
+    "kind": "function",
+    "name": "atomic_structure_to_trajectory",
+    "qualname": "atomic_structure_to_trajectory",
+    "path": "src/pyslice/data/atomic_structure.py",
+    "source_lineno": 282,
+    "signature": "atomic_structure_to_trajectory(structure)",
+    "doc": "Read a marked ``atomic-structure`` collection as a PySlice trajectory."
+  },
+  {
     "kind": "class",
     "name": "Backend",
     "qualname": "Backend",
@@ -106,6 +124,15 @@
     "source_lineno": 268,
     "signature": "build_parser()",
     "doc": "Build the command-line parser for the MCP server."
+  },
+  {
+    "kind": "function",
+    "name": "build_pipeline",
+    "qualname": "build_pipeline",
+    "path": "src/pyslice/data/seashell.py",
+    "source_lineno": 261,
+    "signature": "build_pipeline(**options)",
+    "doc": "Return a sea-eco ``Pipeline``."
   },
   {
     "kind": "function",
@@ -145,6 +172,24 @@
   },
   {
     "kind": "function",
+    "name": "catalog_nodes",
+    "qualname": "catalog_nodes",
+    "path": "src/pyslice/nodes.py",
+    "source_lineno": 163,
+    "signature": "catalog_nodes()",
+    "doc": "Return PySlice's pipeline nodes, by name, for sea-eco's registry."
+  },
+  {
+    "kind": "function",
+    "name": "centered_scan_grid",
+    "qualname": "centered_scan_grid",
+    "path": "src/pyslice/io/build.py",
+    "source_lineno": 517,
+    "signature": "centered_scan_grid(box_matrix, scan_pixels)",
+    "doc": "Return probe x and y positions for a square scan of the whole cell."
+  },
+  {
+    "kind": "function",
     "name": "check_dimensions_call",
     "qualname": "check_dimensions_call",
     "path": "src/pyslice/data/ALSONOTsignal.py",
@@ -166,7 +211,7 @@
     "name": "checkCache",
     "qualname": "checkCache",
     "path": "src/pyslice/multislice/calculators.py",
-    "source_lineno": 882,
+    "source_lineno": 951,
     "signature": "checkCache(cache_file, cache_wavefunctions, b, expected_n_layers, expected_n_probes, mmap)",
     "doc": "Load a compatible cached frame, optionally leaving it mapped on the CPU."
   },
@@ -225,6 +270,15 @@
     "doc": "Compare an array against a saved ``.npy`` baseline and report residual."
   },
   {
+    "kind": "function",
+    "name": "diffraction_4dstem",
+    "qualname": "diffraction_4dstem",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 1087,
+    "signature": "diffraction_4dstem(exit_waves)",
+    "doc": "Return the diffraction pattern at every probe position: 4D-STEM data."
+  },
+  {
     "kind": "class",
     "name": "Dimension",
     "qualname": "Dimension",
@@ -270,6 +324,33 @@
     "doc": "Input for extracting a phonon dispersion along a k-path."
   },
   {
+    "kind": "function",
+    "name": "eco_node",
+    "qualname": "eco_node",
+    "path": "src/pyslice/data/seashell.py",
+    "source_lineno": 314,
+    "signature": "eco_node(name)",
+    "doc": "Return a fresh copy of one of sea-eco's own nodes, to use in a pipeline."
+  },
+  {
+    "kind": "function",
+    "name": "equilibrate_structure",
+    "qualname": "equilibrate_structure",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 313,
+    "signature": "equilibrate_structure(structure, force_field, temperature_K, timestep_fs, ensemble, friction_per_fs, min_steps, max_steps, check_interval, temperature_spread_K, temperature_offset_K, energy_spread, if_not_converged, pressure_bar, bulk_modulus_GPa, thermostat_time_fs, barostat_time_fs, seed, device, orb_precision, orb_weights_file, fairchem_task, lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom)",
+    "doc": "Bring a structure to a temperature and hold it until it is steady."
+  },
+  {
+    "kind": "function",
+    "name": "exit_wave",
+    "qualname": "exit_wave",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 1118,
+    "signature": "exit_wave(exit_waves)",
+    "doc": "Return the exit waves in real space, as an ideal microscope would image them."
+  },
+  {
     "kind": "class",
     "name": "ExportSeaFileInput",
     "qualname": "ExportSeaFileInput",
@@ -292,7 +373,7 @@
     "name": "FAIRChemMDCalculator",
     "qualname": "FAIRChemMDCalculator",
     "path": "src/pyslice/md/molecular_dynamics.py",
-    "source_lineno": 1130,
+    "source_lineno": 1320,
     "signature": "class FAIRChemMDCalculator",
     "doc": "Molecular dynamics calculator using FAIRChem force fields."
   },
@@ -322,6 +403,15 @@
     "source_lineno": 383,
     "signature": "first_bragg_g(box_matrix, max_index, in_plane)",
     "doc": "Return the magnitude of the smallest non-zero reciprocal vector."
+  },
+  {
+    "kind": "function",
+    "name": "frozen_phonon_configurations",
+    "qualname": "frozen_phonon_configurations",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 543,
+    "signature": "frozen_phonon_configurations(structure, count, rms_displacement_angstrom, seed)",
+    "doc": "Displace every atom at random, several times: the frozen-phonon model."
   },
   {
     "kind": "class",
@@ -459,6 +549,15 @@
     "doc": "Compute the Kirkland electron scattering form factor for element Z."
   },
   {
+    "kind": "class",
+    "name": "LennardJonesMDCalculator",
+    "qualname": "LennardJonesMDCalculator",
+    "path": "src/pyslice/md/molecular_dynamics.py",
+    "source_lineno": 1053,
+    "signature": "class LennardJonesMDCalculator",
+    "doc": "Molecular dynamics with ASE's Lennard-Jones pair potential: a demonstration."
+  },
+  {
     "kind": "function",
     "name": "load",
     "qualname": "load",
@@ -544,7 +643,7 @@
     "name": "MDCalculator",
     "qualname": "MDCalculator",
     "path": "src/pyslice/md/molecular_dynamics.py",
-    "source_lineno": 138,
+    "source_lineno": 167,
     "signature": "class MDCalculator",
     "doc": "Base class for molecular dynamics calculators."
   },
@@ -553,16 +652,34 @@
     "name": "MDConvergenceChecker",
     "qualname": "MDConvergenceChecker",
     "path": "src/pyslice/md/molecular_dynamics.py",
-    "source_lineno": 37,
+    "source_lineno": 66,
     "signature": "class MDConvergenceChecker",
     "doc": "Checks for MD equilibration/convergence based on multiple criteria."
+  },
+  {
+    "kind": "function",
+    "name": "molecular_dynamics",
+    "qualname": "molecular_dynamics",
+    "path": "src/pyslice/pipeline_factories.py",
+    "source_lineno": 124,
+    "signature": "molecular_dynamics()",
+    "doc": "Build structure -> relax -> equilibrate -> molecular dynamics."
+  },
+  {
+    "kind": "function",
+    "name": "multislice",
+    "qualname": "multislice",
+    "path": "src/pyslice/pipeline_factories.py",
+    "source_lineno": 196,
+    "signature": "multislice()",
+    "doc": "Build atoms -> propagate -> images, diffraction and spectra."
   },
   {
     "kind": "class",
     "name": "MultisliceCalculator",
     "qualname": "MultisliceCalculator",
     "path": "src/pyslice/multislice/calculators.py",
-    "source_lineno": 30,
+    "source_lineno": 31,
     "signature": "class MultisliceCalculator",
     "doc": "Configure and run multislice electron-scattering simulations."
   },
@@ -580,7 +697,7 @@
     "name": "ORBMDCalculator",
     "qualname": "ORBMDCalculator",
     "path": "src/pyslice/md/molecular_dynamics.py",
-    "source_lineno": 819,
+    "source_lineno": 970,
     "signature": "class ORBMDCalculator",
     "doc": "Molecular dynamics calculator using ORB force fields."
   },
@@ -592,6 +709,33 @@
     "source_lineno": 109,
     "signature": "orthogonal_supercell_matrix(cell, max_index)",
     "doc": "Find an integer in-plane supercell matrix that orthogonalizes a cell."
+  },
+  {
+    "kind": "function",
+    "name": "orthogonalize_trajectory",
+    "qualname": "orthogonalize_trajectory",
+    "path": "src/pyslice/io/build.py",
+    "source_lineno": 436,
+    "signature": "orthogonalize_trajectory(trajectory)",
+    "doc": "Return an axis-aligned periodic copy of a trajectory for multislice."
+  },
+  {
+    "kind": "function",
+    "name": "pipeline_node",
+    "qualname": "pipeline_node",
+    "path": "src/pyslice/data/seashell.py",
+    "source_lineno": 225,
+    "signature": "pipeline_node(callable, **options)",
+    "doc": "Wrap a PySlice function as a sea-eco :class:`PipelineNode`."
+  },
+  {
+    "kind": "function",
+    "name": "pipeline_parameter",
+    "qualname": "pipeline_parameter",
+    "path": "src/pyslice/data/seashell.py",
+    "source_lineno": 290,
+    "signature": "pipeline_parameter(name)",
+    "doc": "Return a reference to a setting several nodes of one pipeline share."
   },
   {
     "kind": "class",
@@ -648,6 +792,15 @@
     "doc": "Multislice wave propagation (Kirkland 2010, \u00a76.5)."
   },
   {
+    "kind": "function",
+    "name": "propagate_multislice",
+    "qualname": "propagate_multislice",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 714,
+    "signature": "propagate_multislice(structure, voltage_eV, aperture_mrad, defocus_angstrom, slice_thickness_angstrom, sampling_angstrom, scan_pixels, probe_window_angstrom, max_angle_mrad, method, preview_inner_mrad, preview_outer_mrad)",
+    "doc": "Propagate the beam through every frame and keep the exit waves."
+  },
+  {
     "kind": "class",
     "name": "PySliceSerial",
     "qualname": "PySliceSerial",
@@ -679,9 +832,18 @@
     "name": "register_resolver",
     "qualname": "register_resolver",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 225,
+    "source_lineno": 394,
     "signature": "register_resolver(type_name, resolver)",
     "doc": "Register how one PySlice type resolves to a sea-eco container."
+  },
+  {
+    "kind": "function",
+    "name": "relax_structure",
+    "qualname": "relax_structure",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 217,
+    "signature": "relax_structure(structure, force_field, max_force_eV_per_angstrom, max_steps, optimizer, relax_cell, device, orb_precision, orb_weights_file, fairchem_task, lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom)",
+    "doc": "Move the atoms to the nearest energy minimum of a force field."
   },
   {
     "kind": "class",
@@ -691,6 +853,24 @@
     "source_lineno": 720,
     "signature": "class RenderSignalInput",
     "doc": "Input for rendering a result handle with sea-eco plotting."
+  },
+  {
+    "kind": "function",
+    "name": "report_readings",
+    "qualname": "report_readings",
+    "path": "src/pyslice/data/seashell.py",
+    "source_lineno": 340,
+    "signature": "report_readings(values, **options)",
+    "doc": "Report how a running calculation is doing, to whoever is listening."
+  },
+  {
+    "kind": "function",
+    "name": "require_known_elements",
+    "qualname": "require_known_elements",
+    "path": "src/pyslice/data/atomic_structure.py",
+    "source_lineno": 246,
+    "signature": "require_known_elements(atom_types)",
+    "doc": "Refuse element symbols PySlice has no scattering potential for."
   },
   {
     "kind": "function",
@@ -706,7 +886,7 @@
     "name": "resolve",
     "qualname": "resolve",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 255,
+    "source_lineno": 424,
     "signature": "resolve(obj, **kwargs)",
     "doc": "Return ``obj`` as a sea-eco container, resolving implicitly."
   },
@@ -718,6 +898,15 @@
     "source_lineno": 28,
     "signature": "class ResponseFormat",
     "doc": "Supported MCP response formats."
+  },
+  {
+    "kind": "function",
+    "name": "run_molecular_dynamics",
+    "qualname": "run_molecular_dynamics",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 445,
+    "signature": "run_molecular_dynamics(structure, force_field, temperature_K, timestep_fs, steps, save_every, ensemble, friction_per_fs, settling_steps, seed, device, orb_precision, orb_weights_file, fairchem_task, lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom)",
+    "doc": "Run molecular dynamics and keep every nth step as a trajectory."
   },
   {
     "kind": "class",
@@ -832,7 +1021,7 @@
     "name": "SEDCalculator",
     "qualname": "SEDCalculator",
     "path": "src/pyslice/multislice/calculators.py",
-    "source_lineno": 919,
+    "source_lineno": 988,
     "signature": "class SEDCalculator",
     "doc": "Experimental atomic spectral-energy-density calculator."
   },
@@ -844,6 +1033,15 @@
     "source_lineno": 934,
     "signature": "class SEDData",
     "doc": "SED (Spectral Energy Density) results."
+  },
+  {
+    "kind": "function",
+    "name": "select_trajectory_frames",
+    "qualname": "select_trajectory_frames",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 594,
+    "signature": "select_trajectory_frames(structure, start, stop, every)",
+    "doc": "Keep every nth frame of a trajectory, in order."
   },
   {
     "kind": "class",
@@ -877,7 +1075,7 @@
     "name": "signal_defaults",
     "qualname": "signal_defaults",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 315,
+    "source_lineno": 484,
     "signature": "signal_defaults()",
     "doc": "Return the attribute defaults ``Signal.__init__`` would establish."
   },
@@ -898,6 +1096,24 @@
     "source_lineno": 1682,
     "signature": "class SignalSet",
     "doc": ""
+  },
+  {
+    "kind": "function",
+    "name": "simulate_stem_haadf",
+    "qualname": "simulate_stem_haadf",
+    "path": "src/pyslice/nodes.py",
+    "source_lineno": 35,
+    "signature": "simulate_stem_haadf(structure, voltage_eV, aperture_mrad, defocus_angstrom, slice_thickness_angstrom, sampling_angstrom, scan_pixels, adf_inner_mrad, adf_outer_mrad, probe_window_angstrom)",
+    "doc": "Simulate a STEM HAADF image of an atomic structure by multislice."
+  },
+  {
+    "kind": "function",
+    "name": "simulation_steps",
+    "qualname": "simulation_steps",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 1225,
+    "signature": "simulation_steps()",
+    "doc": "Return what a catalog says about each step, by function name."
   },
   {
     "kind": "class",
@@ -925,6 +1141,24 @@
     "source_lineno": 547,
     "signature": "class SpectrumImageInput",
     "doc": "Input for building a real-space map at one phonon frequency."
+  },
+  {
+    "kind": "function",
+    "name": "step_frontends",
+    "qualname": "step_frontends",
+    "path": "src/pyslice/step_frontends.py",
+    "source_lineno": 301,
+    "signature": "step_frontends()",
+    "doc": "Return PySlice's panel declarations."
+  },
+  {
+    "kind": "function",
+    "name": "stop_requested",
+    "qualname": "stop_requested",
+    "path": "src/pyslice/data/seashell.py",
+    "source_lineno": 371,
+    "signature": "stop_requested()",
+    "doc": "Return whether the host asked the running calculation to stop."
   },
   {
     "kind": "class",
@@ -1013,7 +1247,7 @@
     "qualname": "trajectory_to_atomic_structure",
     "path": "src/pyslice/data/atomic_structure.py",
     "source_lineno": 24,
-    "signature": "trajectory_to_atomic_structure(trajectory, name, kind, source, build, validate)",
+    "signature": "trajectory_to_atomic_structure(trajectory, name, kind, source, build, validate, context)",
     "doc": "Build a marked ``atomic-structure`` collection from a trajectory."
   },
   {
@@ -1033,6 +1267,24 @@
     "source_lineno": 270,
     "signature": "class TransformTrajectoryInput",
     "doc": "Input for applying trajectory transforms in sequence."
+  },
+  {
+    "kind": "function",
+    "name": "vibrational_eels",
+    "qualname": "vibrational_eels",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 1161,
+    "signature": "vibrational_eels(exit_waves, temperature_K, fold_gain_loss)",
+    "doc": "Turn exit waves over time into vibrational EELS (the TACAW method)."
+  },
+  {
+    "kind": "function",
+    "name": "vibrational_eels_from_md",
+    "qualname": "vibrational_eels_from_md",
+    "path": "src/pyslice/pipeline_factories.py",
+    "source_lineno": 263,
+    "signature": "vibrational_eels_from_md()",
+    "doc": "Build a structure -> molecular dynamics -> vibrational EELS."
   },
   {
     "kind": "function",

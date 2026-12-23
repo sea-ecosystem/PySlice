@@ -258,6 +258,139 @@ def pipeline_node(callable: Callable[..., Any], **options: Any) -> Any:
     return _pipeline_node(callable, **options)
 
 
+def build_pipeline(**options: Any) -> Any:
+    """Return a sea-eco ``Pipeline``.
+
+    Parameters
+    ----------
+    **options : Any
+        Keywords of ``pySEA.sea_eco.pipeline.Pipeline`` (``nodes``, ``name``,
+        ``choose``, ``category``, ...).
+
+    Returns
+    -------
+    Pipeline
+        The pipeline.
+
+    Raises
+    ------
+    ImportError
+        If sea-eco is missing; the message names the install command.
+
+    See Also
+    --------
+    pyslice.pipeline_factories : The pipelines PySlice supplies.
+    """
+    require_sea("PySlice pipelines")
+    from pySEA.sea_eco.pipeline import Pipeline
+
+    return Pipeline(**options)
+
+
+def pipeline_parameter(name: str) -> Any:
+    """Return a reference to a setting several nodes of one pipeline share.
+
+    Parameters
+    ----------
+    name : str
+        The parameter's name in ``Pipeline.parameters``.
+
+    Returns
+    -------
+    Parameter
+        sea-eco's reference (pipeline-editor PIPE-25).
+
+    Raises
+    ------
+    ImportError
+        If sea-eco is missing.
+    """
+    require_sea("PySlice pipelines")
+    from pySEA.sea_eco.pipeline._parameters import Parameter
+
+    return Parameter(name)
+
+
+def eco_node(name: str) -> Any:
+    """Return a fresh copy of one of sea-eco's own nodes, to use in a pipeline.
+
+    Parameters
+    ----------
+    name : str
+        Its name in ``pySEA.sea_eco.pipeline.nodes``, such as ``"sum"``.
+
+    Returns
+    -------
+    PipelineNode
+        A copy that can be renamed and configured.
+
+    Raises
+    ------
+    ImportError
+        If sea-eco is missing.
+    AttributeError
+        If sea-eco has no such node.
+    """
+    require_sea("PySlice pipelines")
+    from pySEA.sea_eco.pipeline import Pipeline, nodes
+
+    return Pipeline._clone_node_for_composition(getattr(nodes, name))
+
+
+def report_readings(values: Optional[Dict[str, Any]] = None, **options: Any) -> None:
+    """Report how a running calculation is doing, to whoever is listening.
+
+    Passes straight to sea-eco's ``report_readings`` (pipeline-editor
+    PIPE-31). Without sea-eco, or with nobody listening, it does nothing, so a
+    calculation reports without asking who reads.
+
+    Parameters
+    ----------
+    values : dict[str, float], optional
+        Named readings; the first is the plot's x value.
+    **options : Any
+        ``fraction``, ``phase``, ``message``, ``units`` and ``images``.
+
+    Returns
+    -------
+    None
+
+    See Also
+    --------
+    stop_requested : The other half: a host asking the calculation to stop.
+    """
+    if not sea_available:
+        return
+    try:
+        from pySEA.sea_eco.pipeline import report_readings as _report_readings
+    except ImportError:  # a sea-eco from before PIPE-31: nobody can listen
+        return
+    _report_readings(values, **options)
+
+
+def stop_requested() -> bool:
+    """Return whether the host asked the running calculation to stop.
+
+    A calculation that sees ``True`` ends cleanly and returns what it has.
+
+    Returns
+    -------
+    bool
+        ``False`` without sea-eco, or when no host set a stop check.
+
+    See Also
+    --------
+    report_readings : What the host watches while it decides.
+    """
+    if not sea_available:
+        return False
+    try:
+        from pySEA.sea_eco.pipeline import stop_requested as _stop_requested
+    except ImportError:  # a sea-eco from before PIPE-31: nobody can ask
+        return False
+    return bool(_stop_requested())
+
+
 def register_resolver(type_name: str, resolver: Callable[..., Any]) -> None:
     """Register how one PySlice type resolves to a sea-eco container.
 

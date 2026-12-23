@@ -10,6 +10,7 @@ from .potentials import grid_from_trajectory, Potential
 from .multislice import Probe, PrismProbe, Propagate, create_batched_probes, _propagation_operators
 from .trajectory import Trajectory
 from ..postprocessing.wf_data import WFData
+from ..data import seashell
 from .sed import SED
 from pyslice.backend import make_backend, to_numpy, NumpyBackend, source_files_version
 
@@ -510,6 +511,57 @@ class MultisliceCalculator:
             plt.show()
 
     #@profile
+    def _adf_preview(self, frames: int) -> np.ndarray:
+        """Return the annular dark-field image averaged over the frames so far.
+
+        Parameters
+        ----------
+        frames : int
+            Frames accumulated in the running image.
+
+        Returns
+        -------
+        numpy.ndarray
+            Real image over the scan (x, y), at the last stored thickness.
+        """
+        return np.real(to_numpy(self.ADF._array[-1])).astype(float) / max(1, frames)
+
+    def _report_frame(self, frames: int, previous: Optional[np.ndarray]) -> Optional[np.ndarray]:
+        """Report one finished frame, and how much it moved the average image.
+
+        The change is the root-mean-square difference between the average
+        image with and without this frame, over the image's own RMS. It falls
+        as frozen-phonon configurations are added; when it is small the image
+        has enough of them.
+
+        Parameters
+        ----------
+        frames : int
+            Frames finished.
+        previous : numpy.ndarray or None
+            The average image before this frame.
+
+        Returns
+        -------
+        numpy.ndarray or None
+            The average image now, or ``None`` without an on-the-fly detector.
+        """
+        values = {"frame": frames}
+        average = None
+        if self.ADF:
+            average = self._adf_preview(frames)
+            size = float(np.sqrt(np.mean(average ** 2)))
+            if previous is not None and size > 0:
+                values["image_change"] = 100.0 * float(np.sqrt(np.mean((average - previous) ** 2))) / size
+        seashell.report_readings(
+            values,
+            fraction=frames / self.n_frames,
+            phase="multislice",
+            units={"image_change": "%"},
+            images=None if average is None else {"adf": average},
+        )
+        return average
+
     def run(self, force_rerun: bool = False) -> Union[WFData, Tuple[WFData, "HAADFData"]]:
         """Run propagation and return ``WFData`` or ``(WFData, HAADFData)``.
 
@@ -579,7 +631,9 @@ class MultisliceCalculator:
         allowed = to_numpy(self.probe_indices)
         for start in range(0, npt, chunksize):
             selected = np.arange(start, min(start + chunksize, npt))
-            if self.loop_probes:
+            if self.loop_probes and not self.prism:
+                # PRISM propagates plane waves here, not scan positions: every
+                # one of them is needed by every probe.
                 selected = selected[np.isin(selected, allowed)]
             if not len(selected):
                 continue
@@ -629,6 +683,8 @@ class MultisliceCalculator:
         # TACAWData owns manifest validation; a bare tacaw.npy must never cause
         # multislice propagation to be skipped.
         skip_all_frames = False
+        frames_done = 0
+        previous_adf = None
 
         # Process frames one at a time with tqdm progress tracking
         if not skip_all_frames:
@@ -719,7 +775,7 @@ class MultisliceCalculator:
                     if len(chunks) > 1 and potential_bytes <= self.potential_cache_max_bytes:
                         potential.build()
 
-                    for selected, copy_indices, rows, selected_rows in chunks:
+                    for chunk_number, (selected, copy_indices, rows, selected_rows) in enumerate(chunks, start=1):
                         if len(selected) == npt:
                             probe = self.base_probe
                         else:
@@ -767,6 +823,14 @@ class MultisliceCalculator:
                                     self.ADF._array[out_idx][self.ADFindex == pp] += i
                         if pbar2 is not None:
                             pbar2.update(len(selected))
+                        if chunk_number < len(chunks):
+                            # The first frame's image fills in as its probes finish.
+                            filling = self.ADF and not self.prism and frame_idx == 0
+                            seashell.report_readings(
+                                fraction=(frame_idx + chunk_number / len(chunks)) / self.n_frames,
+                                phase="multislice",
+                                images={"adf": self._adf_preview(1)} if filling else None,
+                            )
 
                     if pbar2 is not None:
                         pbar2.close()
@@ -796,6 +860,11 @@ class MultisliceCalculator:
                         self.wavefunction_data[output_rows, frame_idx, :, :, :] = values
                 # Update progress bar for this frame
                 pbar.update(1)
+                frames_done = frame_idx + 1
+                previous_adf = self._report_frame(frames_done, previous_adf)
+                if frames_done < self.n_frames and seashell.stop_requested():
+                    logger.info(f"Multislice stopped on request after {frames_done} of {self.n_frames} frames")
+                    break
 
         total_time = time.time() - total_start_time
         logger.info(f"Simulation completed in {total_time:.2f}s ({frames_computed} computed, {frames_cached} cached)")
@@ -815,16 +884,16 @@ class MultisliceCalculator:
 
         # Create coordinate arrays for output
         # Note: WFData expects (probe_positions, time, kx, ky, layer) format
-        time_array = np.arange(self.n_frames) * self.trajectory.timestep  # Time array in ps
+        time_array = np.arange(frames_done) * self.trajectory.timestep  # Time array in ps
         layer_array = np.array(_return_layers)
 
         # Reuse populated wave storage; a zero-length layer axis allocates no
         # wave values when output is suppressed and preserves the array API.
         if self.returns_wavefunctions:
-            array = self.wavefunction_data
+            array = self.wavefunction_data[:, :frames_done] if frames_done < self.n_frames else self.wavefunction_data
         else:
             array = b.zeros(
-                (self.n_probes, self.n_frames, len(self.keep_kxs_indices),
+                (self.n_probes, frames_done, len(self.keep_kxs_indices),
                  len(self.keep_kys_indices), 0), dtype=self.complex_dtype,
             )
         wf_data = WFData(
@@ -859,7 +928,7 @@ class MultisliceCalculator:
             logger.info(f"Cache files saved in: {self.output_dir}")
 
         if self.ADF:
-            self.ADF._array /= self.n_frames  # per-thickness time average
+            self.ADF._array /= frames_done  # per-thickness time average
             # Each stored wave is captured after that slice's transmission, so
             # its depth is the far boundary (i + 1) * dz, not the slice's
             # coordinate sample zs[i]. The final layer must equal specimen lz.

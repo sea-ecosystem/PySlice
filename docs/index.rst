@@ -43,6 +43,7 @@ no conversion step. See :doc:`guides/sea_results` for the user-facing view and
    sea-weeds/resolution_layer
    sea-weeds/signal_containers
    sea-weeds/structure_building
+   sea-weeds/simulation_pipelines
    sea-weeds/agentic_surface
    conformance/signal-containers
 

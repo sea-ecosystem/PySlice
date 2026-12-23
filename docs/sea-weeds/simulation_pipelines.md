@@ -1,0 +1,62 @@
+# Simulation pipelines and live readings
+
+PySlice's simulations are offered as sea-eco nodes and pipelines so that a
+script, a saved pipeline and a graphical program all run the same code, and the
+result records how it was made.
+
+```
+pipeline_steps.py      one plain function per operation
+      ↓ nodes.py       registered as sea-eco nodes
+      ↓ pipeline_factories.py   connected into ready-made pipelines
+      ↓ step_frontends.py       settings and live plots, declared as data
+```
+
+## Why it is split this way
+
+- **One operation per step.** Propagation returns exit waves; each measurement
+  is its own step on them. One expensive propagation then serves every output,
+  and a new measurement needs no new simulation code.
+- **The atoms are a choice, not a mode.** `static`, `frozen phonons` and
+  `MD trajectory` all produce the same kind of collection, so propagation does
+  not know which it was given. The collection's context axis (`time` or
+  `configuration`) is what lets `vibrational_eels` refuse frozen phonons.
+- **Velocities travel in the structure.** Equilibration writes them to the
+  `atoms` set and production reads them back, so the steps can be separated,
+  saved and rerun without starting from cold.
+- **Panels are data.** `step_frontends.py` names settings and plots; it contains
+  no interface code, and a host needs no PySlice knowledge to draw them.
+
+## Readings and stopping
+
+The loops in `md/molecular_dynamics.py` and `multislice/calculators.py` call
+`seashell.report_readings(...)` and check `seashell.stop_requested()`. Without
+sea-eco, or with nobody listening, both do nothing, and the result is identical.
+The equilibration readings are the values `MDConvergenceChecker` tests, so a
+plot and the decision to stop cannot disagree.
+
+A stop is checked between frames or MD steps and keeps complete frames only.
+
+## PRISM
+
+`propagate_multislice(method="prism")` propagates every plane wave inside the
+aperture, chosen from the cell size, and reproduces the multislice waves to
+rounding error. It does not interpolate, so it saves time only when scan
+positions outnumber plane waves.
+
+## Adding to it
+
+1. Write the function in `pipeline_steps.py` and add it to `simulation_steps()`.
+2. Connect it in a factory if it belongs in a ready-made pipeline.
+3. Add the settings a user should see to `step_frontends.py`.
+4. Test it in `tests/35_simulation_pipelines.py`.
+
+## Provenance and verification
+
+- Source: `pipeline_steps.py`, `nodes.py`, `pipeline_factories.py`,
+  `step_frontends.py`, `data/seashell.py`.
+- Contracts: sea-eco `pipeline-editor` (PIPE-3 keywords, PIPE-17 choices,
+  PIPE-29 frontends, PIPE-31 readings) and `signal-containers` (CONT-6).
+- Tests: `tests/35_simulation_pipelines.py`, `tests/34_pipeline_nodes.py`.
+- Guide: {doc}`../user-guide/simulation-pipelines`.
+- Not covered by tests: the ORB and FAIRChem force fields, which need their
+  model weights. The tests use Lennard-Jones argon.

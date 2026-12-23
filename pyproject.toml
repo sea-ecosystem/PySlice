@@ -25,6 +25,14 @@ sea = ["sea-eco"]
 [project.entry-points."pysea.sea_eco.pipeline_nodes"]
 pyslice = "pyslice.nodes:catalog_nodes"
 
+[project.entry-points."pysea.sea_eco.pipeline_factories"]
+molecular_dynamics = "pyslice.pipeline_factories:molecular_dynamics"
+multislice = "pyslice.pipeline_factories:multislice"
+vibrational_eels_from_md = "pyslice.pipeline_factories:vibrational_eels_from_md"
+
+[project.entry-points."pysea.sea_eco.step_frontends"]
+pyslice = "pyslice.step_frontends:step_frontends"
+
 [project.urls]
 Homepage = "https://github.com/h-walk/PySlice"
 Documentation = "https://github.com/h-walk/PySlice/tree/main/docs/user-guide"

@@ -36,6 +36,9 @@ Loader -> Trajectory -> (optional MD: ORBMDCalculator / FAIRChemMDCalculator)
 | `data/atomic_structure.py` | Trajectory -> sea-eco `atomic-structure` collection |
 | `data/pyslice_serial.py` | HDF5 / SEA serialization mixin |
 | `backend.py` | numpy / torch backend seam (`PYSLICE_DEVICE`, `PYSLICE_PRECISION`) |
+| `pipeline_steps.py`, `nodes.py` | Simulation steps as functions, and as sea-eco nodes |
+| `pipeline_factories.py` | `molecular_dynamics`, `multislice`, `vibrational_eels_from_md` pipelines |
+| `step_frontends.py` | `run-panel` declarations (sea-eco PIPE-29): settings and live plots |
 | `mcp/service.py`, `mcp/server.py` | The `pyslice_*` MCP tools (`python -m pyslice.mcp`) |
 
 ## Non-negotiable behavior
