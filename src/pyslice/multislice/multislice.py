@@ -355,7 +355,12 @@ class Probe:
                 * b.exp(-2j * b.pi * kys[None, :] * self.ly / 2)
             )
 
-        # IFFT → real space; ifftshift moves centre from corner to middle.
+        # IFFT → real space; ifftshift moves the corner to pixel (n + 1) // 2.
+        # On an odd axis that is half a pixel past the middle, so step back.
+        if nx % 2:
+            reciprocal = reciprocal * b.exp(2j * b.pi * kxs[:, None] * self.lx / (2 * nx))
+        if ny % 2:
+            reciprocal = reciprocal * b.exp(2j * b.pi * kys[None, :] * self.ly / (2 * ny))
         return b.ifftshift(b.ifft2(reciprocal))
 
     # ------------------------------------------------------------------
