@@ -33,6 +33,7 @@ above it:
 | **Data / resolution** | `data/seashell.py`, `data/atomic_structure.py`, `data/pyslice_serial.py` | The sea-eco boundary, and only it |
 | **Structure input** | `io/loader.py`, `io/build.py`, `io/databases.py` | Getting atoms in, and shaping them |
 | **Simulation** | `multislice/*`, `md/*`, `backend.py` | The numerics |
+| **Pipelines** | `pipeline_steps.py`, `nodes.py`, `pipeline_factories.py`, `step_frontends.py` | The same simulations as sea-eco nodes, pipelines and panels |
 | **Results** | `postprocessing/*` | Calibrated observables |
 | **Agent surface** | `mcp/*`, `skills/`, `.claude/agents/` | Driving all of the above |
 
@@ -44,6 +45,8 @@ Peer pages, each covering one substantive feature:
   implements, and its conformance record.
 - {doc}`structure_building` — exactly periodic slabs, and why carving is the
   fallback.
+- {doc}`simulation_pipelines` — the simulations as nodes, pipelines, live
+  readings and declared panels.
 - {doc}`agentic_surface` — the MCP service, the planner, and how skills and
   subagents layer over them.
 

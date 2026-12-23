@@ -1,0 +1,306 @@
+"""Ready-made simulation pipelines, for sea-eco's pipeline catalog.
+
+Each function builds one ordinary, editable sea-eco Pipeline from the nodes of
+:mod:`pyslice.nodes`:
+
+``molecular_dynamics``
+    relax -> equilibrate -> run, each step behind a switch.
+``multislice``
+    static atoms, frozen phonons or trajectory frames -> propagate -> HAADF,
+    4D-STEM, exit wave and vibrational EELS, each behind a switch.
+``vibrational_eels_from_md``
+    a structure to its vibrational spectrum in one run.
+
+Registered under sea-eco's ``pysea.sea_eco.pipeline_factories`` entry-point
+group. The GUI a host draws for them is declared in
+:mod:`pyslice.step_frontends`.
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, Sequence
+
+from .data import seashell
+
+#: What the atoms choice of the multislice pipeline offers, in its order.
+ATOMS_STATIC = "static"
+ATOMS_FROZEN_PHONONS = "frozen phonons"
+ATOMS_TRAJECTORY = "MD trajectory"
+
+#: Settings the three molecular-dynamics steps share, with their defaults: one
+#: force field and one temperature run the whole pipeline (PIPE-25).
+_FORCE_FIELD_PARAMETERS: Dict[str, Any] = {
+    "force_field": "orb-v3-direct-inf-omat",
+    "device": "cpu",
+    "orb_precision": "float32-high",
+    "orb_weights_file": "",
+    "fairchem_task": "omat",
+    "lj_epsilon_eV": 0.0104,
+    "lj_sigma_angstrom": 3.4,
+    "lj_cutoff_angstrom": 0.0,
+}
+_DYNAMICS_PARAMETERS: Dict[str, Any] = {"temperature_K": 300.0, "timestep_fs": 1.0, "seed": 0}
+
+#: The detector, shared by the running preview and the final image.
+_DETECTOR_PARAMETERS: Dict[str, Any] = {"adf_inner_mrad": 60.0, "adf_outer_mrad": 150.0}
+
+
+def _step(name: str, *, alias: str | None = None, output: bool = False, switch: Dict[str, Any] | None = None,
+          parameters: Dict[str, str] | None = None, **settings: Any) -> Any:
+    """Return a fresh node of one simulation step, set up for its pipeline.
+
+    Parameters
+    ----------
+    name : str
+        A node of :func:`pyslice.nodes.catalog_nodes`.
+    alias : str, optional
+        Name inside the pipeline, by default the node's own.
+    output : bool, optional
+        Whether the run returns and stores this result, by default False.
+    switch : dict, optional
+        On/off switch, ``{"variable": ..., "default": ...}`` (PIPE-22).
+    parameters : dict[str, str], optional
+        Keywords that read a shared pipeline parameter, keyword to parameter.
+    **settings : Any
+        Keywords that differ from the function's own defaults.
+
+    Returns
+    -------
+    PipelineNode
+        The node, not yet in a pipeline.
+    """
+    from .nodes import catalog_nodes
+
+    node = catalog_nodes()[name]
+    node.alias = alias or name
+    shared = {keyword: seashell.pipeline_parameter(parameter) for keyword, parameter in (parameters or {}).items()}
+    node.set_attributes(
+        default_kwargs={**(node.default_kwargs or {}), **settings, **shared}, return_output=output,
+    )
+    if switch:
+        node.switch = dict(switch)
+    return node
+
+
+def _pipeline(name: str, nodes: Sequence[Any], short: str, long: str, use: Sequence[str], avoid: Sequence[str]) -> Any:
+    """Return a pipeline of ``nodes`` with its catalog description.
+
+    Parameters
+    ----------
+    name, short, long : str
+        Catalog name and descriptions.
+    nodes : Sequence[PipelineNode or Pipeline]
+        Its steps, not yet connected.
+    use, avoid : Sequence[str]
+        When it is, and is not, the right pipeline (PIPE-27).
+
+    Returns
+    -------
+    Pipeline
+        The pipeline, in category ``simulation``.
+    """
+    return seashell.build_pipeline(
+        nodes=list(nodes), name=name, origin="pyslice", category="simulation", short_description=short,
+        long_description=long, use_cases=list(use), use_cases_avoid=list(avoid),
+    )
+
+
+def _dynamics_steps() -> list:
+    """Return relax, equilibrate and run, sharing one force field.
+
+    Returns
+    -------
+    list[PipelineNode]
+        The three nodes, in order. The first two have switches.
+    """
+    force_field = {name: name for name in _FORCE_FIELD_PARAMETERS}
+    dynamics = {**force_field, **{name: name for name in _DYNAMICS_PARAMETERS}}
+    return [
+        _step("relax_structure", switch={"variable": "relax", "default": True}, parameters=force_field),
+        _step("equilibrate_structure", switch={"variable": "equilibrate", "default": True}, parameters=dynamics),
+        _step("run_molecular_dynamics", parameters=dynamics),
+    ]
+
+
+def molecular_dynamics() -> Any:
+    """Build structure -> relax -> equilibrate -> molecular dynamics.
+
+    ::
+
+        structure -> relax_structure [relax=true] -> equilibrate_structure [equilibrate=true]
+                  -> run_molecular_dynamics [production=true]
+
+    Returns
+    -------
+    Pipeline
+        Bound to ``"structure"``. With ``production`` off it returns the
+        equilibrated, or only relaxed, structure.
+
+    Raises
+    ------
+    ImportError
+        If sea-eco is not installed.
+
+    See Also
+    --------
+    multislice : What the trajectory is for.
+    """
+    relax, equilibrate, production = nodes = _dynamics_steps()
+    production.switch = {"variable": "production", "default": True}
+    production.set_attributes(return_output=True)
+    pipeline = _pipeline(
+        "molecular_dynamics", nodes,
+        "Relax a structure, bring it to temperature, and record a trajectory (PySlice).",
+        "Relaxes the atoms, equilibrates until temperature and energy are steady, then records a trajectory that "
+        "continues from the equilibrated velocities. One force field, temperature and timestep serve all three "
+        "steps, and each step can be switched off.",
+        ["Thermal motion for multislice, 4D-STEM or vibrational EELS."],
+        ["An image with thermal scattering only: frozen phonons in the multislice pipeline are much faster."],
+    )
+    pipeline.bind_input(relax, name="structure")
+    pipeline.connect(relax, equilibrate)
+    pipeline.connect(equilibrate, production)
+    pipeline.parameters = {**_FORCE_FIELD_PARAMETERS, **_DYNAMICS_PARAMETERS}
+    pipeline.set_output_policy(production, store_output=True)
+    return pipeline
+
+
+def _vibrational_spectrum(default: bool) -> Any:
+    """Return TACAW and its summed spectrum as one switched part.
+
+    Parameters
+    ----------
+    default : bool
+        Whether the switch ``vibrational_eels`` starts on.
+
+    Returns
+    -------
+    Pipeline
+        ``vibrational_eels`` -> ``spectrum``, both returned. The pipeline that
+        holds it connects the exit waves to its first node.
+    """
+    transform = _step("vibrational_eels", output=True)
+    total = seashell.eco_node("sum")
+    total.alias = "spectrum"
+    # Over the scan and the scattering vector, which leaves the frequency.
+    total.set_attributes(default_kwargs={**(total.default_kwargs or {}), "dims": [0, 1, 3, 4]}, return_output=True)
+    total.short_description = "Sum over the scan and all scattering angles: one spectrum."
+    part = seashell.build_pipeline(nodes=[transform, total], name="Vibrational EELS")
+    part.short_description = "Vibrational EELS at every position and angle, and its summed spectrum."
+    part.connect(transform, total)
+    part.set_output_policy(transform, store_output=True)
+    part.set_output_policy(total, store_output=True)
+    part.switch = {"variable": "vibrational_eels", "default": default}
+    return part
+
+
+def multislice() -> Any:
+    """Build atoms -> propagate -> images, diffraction and spectra.
+
+    ::
+
+        structure -> atoms: static | frozen phonons | MD trajectory
+                  -> propagate_multislice -> annular_dark_field [haadf=true]
+                                          -> diffraction_4dstem [diffraction_4dstem=false]
+                                          -> exit_wave          [exit_wave=false]
+                                          -> Vibrational EELS   [vibrational_eels=false]
+
+    One propagation serves every output.
+
+    Returns
+    -------
+    Pipeline
+        Bound to ``"structure"``, with the choice ``atoms`` (PIPE-17) and one
+        switch per output.
+
+    Raises
+    ------
+    ImportError
+        If sea-eco is not installed.
+
+    Notes
+    -----
+    ``static`` is the first frame of the structure, so a trajectory can also be
+    imaged without its motion.
+    """
+    static = _step("select_trajectory_frames", alias=ATOMS_STATIC, start=0, stop=1)
+    static.short_description = "The first frame alone, without thermal motion."
+    frozen = _step("frozen_phonon_configurations", alias=ATOMS_FROZEN_PHONONS)
+    frames = _step("select_trajectory_frames", alias=ATOMS_TRAJECTORY)
+    alternatives = [static, frozen, frames]
+    for alternative in alternatives:
+        alternative.input_refs = ["structure"]
+    atoms = seashell.build_pipeline(
+        nodes=alternatives, name="Atoms", choose={"variable": "atoms", "default": ATOMS_STATIC, "result": "chosen_atoms"},
+    )
+    atoms.short_description = "What the beam passes through: one static structure, frozen phonons, or MD frames."
+    propagate = _step(
+        "propagate_multislice", parameters={"preview_inner_mrad": "adf_inner_mrad", "preview_outer_mrad": "adf_outer_mrad"},
+    )
+    image = _step("annular_dark_field", output=True, switch={"variable": "haadf", "default": True},
+                  parameters={"inner_mrad": "adf_inner_mrad", "outer_mrad": "adf_outer_mrad"})
+    diffraction = _step("diffraction_4dstem", output=True, switch={"variable": "diffraction_4dstem", "default": False})
+    wave = _step("exit_wave", output=True, switch={"variable": "exit_wave", "default": False})
+    spectrum = _vibrational_spectrum(default=False)
+    transform = spectrum.nodes[0]
+    pipeline = _pipeline(
+        "multislice", [atoms, propagate, image, diffraction, wave, spectrum],
+        "Propagate a probe through static atoms, frozen phonons or MD frames, and measure (PySlice).",
+        "Chooses the atoms, propagates every frame by multislice or PRISM, and measures a HAADF image, 4D-STEM "
+        "data, the exit wave or vibrational EELS from the same exit waves. An output that is off is not computed.",
+        ["HAADF, 4D-STEM, HRTEM or vibrational EELS of a known structure.",
+         "Several measurements that must come from the same simulation."],
+        ["HAADF over a large scan: simulate_stem_haadf keeps no exit waves."],
+    )
+    pipeline.bind_input(propagate, name="chosen_atoms")
+    for measured in (image, diffraction, wave, transform):
+        pipeline.connect(propagate, measured)
+    for measured in (image, diffraction, wave):
+        pipeline.set_output_policy(measured, store_output=True)
+    pipeline.parameters = dict(_DETECTOR_PARAMETERS)
+    return pipeline
+
+
+def vibrational_eels_from_md() -> Any:
+    """Build a structure -> molecular dynamics -> vibrational EELS.
+
+    ::
+
+        structure -> relax -> equilibrate -> run -> propagate -> vibrational_eels -> spectrum
+
+    Returns
+    -------
+    Pipeline
+        Bound to ``"structure"``. Returns the trajectory, the spectrum at
+        every position and angle, and the summed spectrum.
+
+    Raises
+    ------
+    ImportError
+        If sea-eco is not installed.
+
+    See Also
+    --------
+    multislice : Reuses a trajectory that already exists.
+    """
+    relax, equilibrate, production = dynamics = _dynamics_steps()
+    production.set_attributes(return_output=True)
+    propagate = _step("propagate_multislice", scan_pixels=1)
+    transform = _step("vibrational_eels", output=True)
+    total = seashell.eco_node("sum")
+    total.alias = "spectrum"
+    total.set_attributes(default_kwargs={**(total.default_kwargs or {}), "dims": [0, 1, 3, 4]}, return_output=True)
+    pipeline = _pipeline(
+        "vibrational_eels_from_md", [*dynamics, propagate, transform, total],
+        "From a structure to its vibrational EELS spectrum in one run (PySlice).",
+        "Relaxes and equilibrates the structure, records a trajectory, propagates every saved frame and Fourier "
+        "transforms the exit waves along time (TACAW).",
+        ["A first phonon spectrum of a structure that has no trajectory yet."],
+        ["Several spectra from one trajectory: record it once, then use the multislice pipeline."],
+    )
+    pipeline.bind_input(relax, name="structure")
+    for source, target in zip([*dynamics, propagate, transform], [*dynamics[1:], propagate, transform, total]):
+        pipeline.connect(source, target)
+    for kept in (production, transform, total):
+        pipeline.set_output_policy(kept, store_output=True)
+    pipeline.parameters = {**_FORCE_FIELD_PARAMETERS, **_DYNAMICS_PARAMETERS}
+    return pipeline

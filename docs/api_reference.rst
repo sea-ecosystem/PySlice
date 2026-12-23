@@ -21,6 +21,15 @@ Pipeline nodes
 .. automodule:: pyslice.nodes
    :members:
 
+.. automodule:: pyslice.pipeline_steps
+   :members:
+
+.. automodule:: pyslice.pipeline_factories
+   :members:
+
+.. automodule:: pyslice.step_frontends
+   :members:
+
 Structure input and building
 ----------------------------
 

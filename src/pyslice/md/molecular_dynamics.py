@@ -25,13 +25,42 @@ from ase import Atoms
 
 from ..multislice.trajectory import Trajectory
 from ..io.loader import Loader
+from ..data import seashell
 
 if TYPE_CHECKING:
     from fairchem.core.units.mlip_unit import InferenceSettings
 
 logger = logging.getLogger(__name__)
 
-__all__ = ['MDCalculator', 'ORBMDCalculator', 'FAIRChemMDCalculator', 'MDConvergenceChecker', 'analyze_md_trajectory']
+__all__ = ['MDCalculator', 'ORBMDCalculator', 'FAIRChemMDCalculator', 'LennardJonesMDCalculator',
+           'MDConvergenceChecker', 'analyze_md_trajectory']
+
+#: Most readings one MD phase reports, however many steps it runs.
+_MAX_READINGS_PER_PHASE = 1000
+
+
+def _reading_interval(steps: int) -> int:
+    """Return how many steps lie between two readings of a phase.
+
+    A long run would otherwise report hundreds of thousands of points, more
+    than any plot shows.
+
+    Parameters
+    ----------
+    steps : int
+        Steps the phase may run.
+
+    Returns
+    -------
+    int
+        At least 1; the phase then reports at most about 1000 times.
+
+    Examples
+    --------
+    >>> _reading_interval(200), _reading_interval(100_000)
+    (1, 100)
+    """
+    return max(1, -(-int(steps) // _MAX_READINGS_PER_PHASE))
 
 
 class MDConvergenceChecker:
@@ -157,6 +186,10 @@ class MDCalculator:
         self.model_name = model_name
         self.device = device
         self.calculator = None
+        #: True when the last phase ended early because its host asked it to.
+        self.stopped = False
+        #: Whether the last relaxation met its force target; None before one ran.
+        self.relaxed: Optional[bool] = None
 
     def _setup_calculator(self) -> bool:
         """Load the ML force-field calculator. Subclasses must override."""
@@ -258,7 +291,33 @@ class MDCalculator:
             trajectory=None if trajectory_path is None else str(trajectory_path),
             logfile=None if logfile_path is None else str(logfile_path),
         )
-        dyn.run(fmax=fmax, steps=steps)
+        self.stopped = False
+        self.relaxed = False
+        every = _reading_interval(steps)
+        for converged in dyn.irun(fmax=fmax, steps=steps):
+            step = int(dyn.nsteps)
+            if step % every == 0 or converged:
+                # The optimizer's own forces: with relax_cell they include the
+                # stress terms its convergence test uses.
+                forces = np.asarray(relaxation_target.get_forces()).reshape(-1, 3)
+                seashell.report_readings(
+                    {
+                        "step": step,
+                        "max_force": float(np.sqrt((forces ** 2).sum(axis=1).max())),
+                        "force_target": float(fmax),
+                        "energy_per_atom": float(atoms.get_potential_energy()) / len(atoms),
+                    },
+                    fraction=step / max(1, steps),
+                    phase="relaxation",
+                    units={"max_force": "eV/Å", "force_target": "eV/Å", "energy_per_atom": "eV"},
+                )
+            self.relaxed = bool(converged)
+            if converged:
+                break
+            if seashell.stop_requested():
+                self.stopped = True
+                logger.info(f"Relaxation stopped on request after {step} steps")
+                break
 
         final_energy = atoms.get_potential_energy()
         logger.info(f"Final potential energy: {final_energy:.6f} eV")
@@ -316,6 +375,7 @@ class MDCalculator:
         rng: Optional[np.random.Generator] = None,
         overwrite: bool = False,
         bulk_modulus: Optional[float] = None,
+        initialize_velocities: bool = True,
     ):
         """
         Set up MD simulation.
@@ -358,6 +418,10 @@ class MDCalculator:
             rng: Optional numpy random generator (avoids FAIRChem global seed issue)
             overwrite: Replace existing equilibration/production outputs. The
                 default is False to prevent accidental loss of prior runs.
+            initialize_velocities: Draw new Maxwell-Boltzmann velocities at
+                ``temperature`` (default). Set False to continue from the
+                velocities ``atoms`` already carries, such as those of an
+                equilibrated structure.
         """
         self.atoms = atoms
         self.temperature = temperature
@@ -431,14 +495,16 @@ class MDCalculator:
                     f"{self.model_name} did not return stress for this structure."
                 ) from exc
 
-        # Initialize velocities
-        logger.info(f"Initializing velocities for T = {temperature} K")
-        MaxwellBoltzmannDistribution(self.atoms, temperature_K=temperature, rng=self.rng)
+        if initialize_velocities:
+            logger.info(f"Initializing velocities for T = {temperature} K")
+            MaxwellBoltzmannDistribution(self.atoms, temperature_K=temperature, rng=self.rng)
 
-        # Remove rigid translation without distorting relative velocities in
-        # mixed-mass systems.  Preserve the requested kinetic temperature after
-        # removing the three center-of-mass degrees of freedom.
-        Stationary(self.atoms, preserve_temperature=True)
+            # Remove rigid translation without distorting relative velocities in
+            # mixed-mass systems.  Preserve the requested kinetic temperature after
+            # removing the three center-of-mass degrees of freedom.
+            Stationary(self.atoms, preserve_temperature=True)
+        else:
+            logger.info(f"Continuing from the incoming velocities (T = {self.atoms.get_temperature():.1f} K)")
 
         # Set up MD integrator
         logger.info(f"Setting up {ensemble.upper()} ensemble")
@@ -545,6 +611,8 @@ class MDCalculator:
         start_time = time.time()
 
         equilibrated = False
+        self.stopped = False
+        every = _reading_interval(self.max_equilibration_steps)
         for step in range(self.max_equilibration_steps):
             self.dyn.run(1)
 
@@ -568,6 +636,8 @@ class MDCalculator:
 
             # Update convergence checker
             convergence_checker.update(self.atoms)
+            if (step + 1) % every == 0:
+                self._report_equilibration(convergence_checker, time_ps)
 
             # Check convergence periodically
             if (step + 1) % self.check_interval == 0:
@@ -584,6 +654,11 @@ class MDCalculator:
             if (step + 1) % self.save_interval == 0:
                 eq_traj.write(self.atoms)
 
+            if seashell.stop_requested():
+                self.stopped = True
+                logger.info(f"Equilibration stopped on request after {step + 1} steps")
+                break
+
         eq_traj.close()
         log.close()
 
@@ -598,7 +673,7 @@ class MDCalculator:
         eq_time = time.time() - start_time
         eq_steps = self.dyn.nsteps
 
-        if not equilibrated:
+        if not equilibrated and not self.stopped:
             logger.warning(f"\n[WARN] Maximum steps ({self.max_equilibration_steps}) reached without full convergence")
             logger.warning("Equilibration failed; md.run() will abort before production.")
 
@@ -616,6 +691,53 @@ class MDCalculator:
         logger.info(f"Saved equilibrated structure: {eq_structure_file}")
 
         return equilibrated
+
+    def _report_equilibration(self, checker: MDConvergenceChecker, time_ps: float) -> None:
+        """Report one equilibration step to whoever supervises the run.
+
+        The spreads are the checker's own statistics, and each is reported
+        with the limit it is tested against, so a plot of them and the
+        decision to stop cannot disagree.
+
+        Parameters
+        ----------
+        checker : MDConvergenceChecker
+            The run's convergence checker, already updated with this step.
+        time_ps : float
+            Simulated time in ps.
+
+        Returns
+        -------
+        None
+
+        See Also
+        --------
+        MDConvergenceChecker.check_convergence : The test these numbers feed.
+        """
+        statistics = checker.get_statistics()
+        mean_energy = abs(float(statistics['energy_mean']))
+        seashell.report_readings(
+            {
+                "time": time_ps,
+                "temperature": float(checker.temperatures[-1]),
+                "temperature_target": float(self.temperature),
+                "temperature_low": float(self.temperature - self.temp_tolerance),
+                "temperature_high": float(self.temperature + self.temp_tolerance),
+                "energy_per_atom": float(checker.energies[-1]),
+                "temperature_spread": float(statistics['temperature_std']),
+                "temperature_spread_limit": float(self.temp_threshold),
+                "energy_spread": float(statistics['energy_std']) / mean_energy if mean_energy else float("inf"),
+                "energy_spread_limit": float(self.energy_threshold),
+            },
+            fraction=checker.steps / max(1, self.max_equilibration_steps),
+            phase="equilibration",
+            units={
+                "time": "ps", "energy_per_atom": "eV",
+                **dict.fromkeys(
+                    ("temperature", "temperature_target", "temperature_low", "temperature_high",
+                     "temperature_spread", "temperature_spread_limit"), "K"),
+            },
+        )
 
     def run_production(
         self,
@@ -704,6 +826,10 @@ class MDCalculator:
         # Run production
         logger.info(f"Running production MD ({self.production_steps} steps)...")
         start_time = time.time()
+        self.stopped = False
+        every = _reading_interval(self.production_steps)
+        first_total = None
+        frames_saved = 0
 
         for step in range(self.production_steps):
             self.dyn.run(1)
@@ -733,7 +859,32 @@ class MDCalculator:
             # Save to trajectory
             if (step + 1) % self.save_interval == 0:
                 prod_traj.write(self.atoms)
+                frames_saved += 1
 
+            if first_total is None:
+                first_total = etot
+            if (step + 1) % every == 0:
+                seashell.report_readings(
+                    {
+                        "time": time_ps,
+                        "temperature": float(temp),
+                        "temperature_target": float(self.temperature),
+                        "energy_per_atom": float(epot) / len(self.atoms),
+                        "energy_drift": 1000.0 * float(etot - first_total) / len(self.atoms),
+                        "frames_saved": frames_saved,
+                    },
+                    fraction=(step + 1) / self.production_steps,
+                    phase="production",
+                    units={"time": "ps", "temperature": "K", "temperature_target": "K",
+                           "energy_per_atom": "eV", "energy_drift": "meV"},
+                )
+            if seashell.stop_requested():
+                self.stopped = True
+                logger.info(f"Production stopped on request after {step + 1} steps")
+                break
+
+        if frames_saved == 0:  # stopped, or shorter than save_interval: keep the state it reached
+            prod_traj.write(self.atoms)
         prod_traj.close()
         log.close()
 
@@ -744,8 +895,8 @@ class MDCalculator:
         logger.info("PRODUCTION RUN COMPLETE")
         logger.info("="*70)
         logger.info(f"Production Statistics:")
-        logger.info(f"  Steps: {self.production_steps}")
-        logger.info(f"  Time: {prod_time:.1f}s ({prod_time/self.production_steps*1000:.2f}ms/step)")
+        logger.info(f"  Steps: {len(production_temps)}")
+        logger.info(f"  Time: {prod_time:.1f}s ({prod_time/len(production_temps)*1000:.2f}ms/step)")
         logger.info(f"  <T>: {np.mean(production_temps):.2f} +/- {np.std(production_temps):.2f} K")
         logger.info(f"  <E>: {np.mean(production_energies):.4f} +/- {np.std(production_energies):.4f} eV/atom")
 
@@ -897,6 +1048,45 @@ class ORBMDCalculator(MDCalculator):
             logger.error(f"Failed to load ORB: {e}")
             print(traceback.format_exc())
             return False
+
+
+class LennardJonesMDCalculator(MDCalculator):
+    """
+    Molecular dynamics with ASE's Lennard-Jones pair potential: a demonstration.
+
+    One pair potential is applied to every element alike, so it needs no model
+    weights and runs anywhere, but it describes no real material except,
+    roughly, a solid noble gas. Use it to try a workflow, never for a result.
+    """
+
+    def __init__(self, epsilon_eV: float = 0.0104, sigma_angstrom: float = 3.4,
+                 cutoff_angstrom: Optional[float] = None):
+        """
+        Initialize the Lennard-Jones MD calculator.
+
+        Args:
+            epsilon_eV: Depth of the pair potential (default: argon)
+            sigma_angstrom: Distance at which the pair energy is zero (default: argon)
+            cutoff_angstrom: Pair cutoff; ``None`` uses three times sigma
+
+        Raises:
+            ValueError: If a parameter is not positive.
+        """
+        super().__init__(model_name='lennard-jones', device='cpu')
+        cutoff = 3.0 * sigma_angstrom if cutoff_angstrom is None else cutoff_angstrom
+        if not (epsilon_eV > 0 and sigma_angstrom > 0 and cutoff > 0):
+            raise ValueError("Lennard-Jones epsilon, sigma and cutoff must be positive.")
+        self.epsilon_eV = float(epsilon_eV)
+        self.sigma_angstrom = float(sigma_angstrom)
+        self.cutoff_angstrom = float(cutoff)
+
+    def _setup_calculator(self) -> bool:
+        """Create ASE's Lennard-Jones calculator; always succeeds."""
+        from ase.calculators.lj import LennardJones
+
+        self.calculator = LennardJones(epsilon=self.epsilon_eV, sigma=self.sigma_angstrom,
+                                       rc=self.cutoff_angstrom)
+        return True
 
 
 def analyze_md_trajectory(

@@ -1,0 +1,357 @@
+"""The simulation panels PySlice asks a host to draw, declared as data.
+
+sea-eco's pipeline-editor schema (PIPE-29, kind ``run-panel``) defines the
+declaration. A host such as Poseidon draws one panel per ``panel`` name, shows
+the settings listed here, runs the target pipeline, and plots the readings the
+steps report while they run. Nothing here is a user interface: each entry names
+a pipeline of :mod:`pyslice.pipeline_factories`, its settings, and the readings
+of :mod:`pyslice.md.molecular_dynamics` and
+:mod:`pyslice.multislice.calculators`.
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, List, Sequence, get_args
+
+from .pipeline_factories import ATOMS_FROZEN_PHONONS, ATOMS_TRAJECTORY
+from .pipeline_steps import ForceField
+
+_ORB_MODELS = tuple(name for name in get_args(ForceField) if name.startswith("orb-"))
+_FAIRCHEM_MODELS = tuple(name for name in get_args(ForceField) if name.startswith("uma-"))
+
+
+def _setting(keyword: str, label: str, unit: str | None = None, *, node: str | None = None,
+             **options: Any) -> Dict[str, Any]:
+    """Return one setting of a panel.
+
+    Parameters
+    ----------
+    keyword : str
+        A shared pipeline parameter or choice, or a keyword of ``node``.
+    label : str
+        What the panel calls it.
+    unit : str, optional
+        Unit shown beside the value.
+    node : str, optional
+        The step whose keyword it is. ``None`` for a shared setting.
+    **options : Any
+        ``help``, ``minimum``, ``maximum``, ``when``.
+
+    Returns
+    -------
+    dict
+        The setting, as PIPE-29 writes it.
+    """
+    address = {"binding": keyword} if node is None else {"node": node, "keyword": keyword}
+    return {**address, "label": label, **({"unit": unit} if unit else {}), **options}
+
+
+def _only(binding: str, *values: Any, reason: str) -> List[Dict[str, Any]]:
+    """Return the condition under which a setting applies.
+
+    Parameters
+    ----------
+    binding : str
+        The setting it depends on, a name or ``"node.keyword"``.
+    *values : Any
+        The values for which it applies.
+    reason : str
+        What the panel says while it does not.
+
+    Returns
+    -------
+    list[dict]
+        One condition, for ``when``.
+    """
+    return [{"binding": binding, "values": list(values), "reason": reason}]
+
+
+def _lines(title: str, node: str, phase: str, unit: str, lines: Sequence[Sequence[str]],
+           limits: Sequence[Sequence[str]] = (), x: str = "time") -> Dict[str, Any]:
+    """Return a live line plot.
+
+    Parameters
+    ----------
+    title, node, phase, unit : str
+        Its heading, the step and phase it follows, and the unit of its values,
+        empty for a plain number.
+    lines, limits : Sequence[tuple[str, str]]
+        Readings and their labels: measured values, and the limits or targets
+        drawn with them.
+    x : str, optional
+        The reading along the axis, by default ``"time"``.
+
+    Returns
+    -------
+    dict
+        The plot, as PIPE-29 writes it.
+    """
+    series = [{"reading": reading, "label": label} for reading, label in lines]
+    series += [{"reading": reading, "label": label, "style": "limit"} for reading, label in limits]
+    return {"title": title, "node": node, "phase": phase, "x": x, "series": series,
+            **({"unit": unit} if unit else {})}
+
+
+def _force_field_sections() -> List[Dict[str, Any]]:
+    """Return the force-field settings every dynamics panel starts with.
+
+    Returns
+    -------
+    list[dict]
+        The ``Force field`` section and its advanced part.
+    """
+    learned = [*_ORB_MODELS, *_FAIRCHEM_MODELS]
+    demo = _only("force_field", "lennard-jones", reason="Only the Lennard-Jones demo uses this.")
+    return [{
+        "title": "Force field",
+        "help": "ORB and FAIRChem (uma) are trained on materials data. Lennard-Jones is a demo for noble gases.",
+        "inputs": [
+            _setting("force_field", "Force field"),
+            _setting("device", "Run on", when=_only("force_field", *learned, reason="Lennard-Jones runs on the CPU.")),
+            _setting("lj_epsilon_eV", "Well depth", "eV", when=demo),
+            _setting("lj_sigma_angstrom", "Atom size", "Å", when=demo),
+        ],
+    }, {
+        "title": "Force field, advanced",
+        "advanced": True,
+        "inputs": [
+            _setting("orb_precision", "ORB precision", when=_only("force_field", *_ORB_MODELS, reason="Only ORB uses this.")),
+            _setting("orb_weights_file", "ORB weights file", help="Leave empty to download the weights once.",
+                     when=_only("force_field", *_ORB_MODELS, reason="Only ORB uses this.")),
+            _setting("fairchem_task", "FAIRChem task",
+                     when=_only("force_field", *_FAIRCHEM_MODELS, reason="Only FAIRChem uses this.")),
+            _setting("lj_cutoff_angstrom", "Lennard-Jones cutoff", "Å", help="0 uses three times the atom size.", when=demo),
+        ],
+    }]
+
+
+def _dynamics_sections() -> List[Dict[str, Any]]:
+    """Return the settings of relax, equilibrate and production.
+
+    Returns
+    -------
+    list[dict]
+        One section per step, the rarely changed settings in advanced ones.
+    """
+    relax, equilibrate, production = "relax_structure", "equilibrate_structure", "run_molecular_dynamics"
+    npt = _only(f"{equilibrate}.ensemble", "npt", reason="Only NPT controls the pressure.")
+    return [
+        {"title": "Conditions", "help": "Shared by equilibration and production.", "inputs": [
+            _setting("temperature_K", "Temperature", "K", minimum=0),
+            _setting("timestep_fs", "Timestep", "fs", minimum=0, help="1 fs suits most crystals; use 0.5 fs with hydrogen."),
+            _setting("seed", "Random seed", minimum=0),
+        ]},
+        {"title": "Relax", "switch": "relax", "help": "Moves the atoms until the forces on them are small.", "inputs": [
+            _setting("max_force_eV_per_angstrom", "Largest force allowed", "eV/Å", node=relax, minimum=0),
+            _setting("max_steps", "Most steps", node=relax, minimum=1),
+            _setting("optimizer", "Optimizer", node=relax),
+            _setting("relax_cell", "Relax the cell too", node=relax),
+        ]},
+        {"title": "Equilibrate", "switch": "equilibrate",
+         "help": "Runs until temperature and energy are steady.", "inputs": [
+             _setting("ensemble", "Ensemble", node=equilibrate),
+             _setting("max_steps", "Most steps", node=equilibrate, minimum=1),
+             _setting("if_not_converged", "If it is not steady by then", node=equilibrate),
+             _setting("pressure_bar", "Pressure", "bar", node=equilibrate, when=npt),
+             _setting("bulk_modulus_GPa", "Bulk modulus", "GPa", node=equilibrate, minimum=0, when=npt,
+                      help="Of this material; NPT cannot run without it."),
+         ]},
+        {"title": "Equilibrate, advanced", "advanced": True,
+         "when": _only("equilibrate", True, reason="Equilibration is off."), "inputs": [
+             _setting("temperature_spread_K", "Temperature spread allowed", "K", node=equilibrate, minimum=0),
+             _setting("temperature_offset_K", "Distance from target allowed", "K", node=equilibrate, minimum=0),
+             _setting("energy_spread", "Relative energy spread allowed", node=equilibrate, minimum=0),
+             _setting("min_steps", "Fewest steps", node=equilibrate, minimum=1),
+             _setting("check_interval", "Steps between checks", node=equilibrate, minimum=1),
+             _setting("friction_per_fs", "Friction", "1/fs", node=equilibrate, minimum=0),
+             _setting("thermostat_time_fs", "Thermostat time", "fs", node=equilibrate, minimum=0, when=npt),
+             _setting("barostat_time_fs", "Barostat time", "fs", node=equilibrate, minimum=0, when=npt),
+         ]},
+        {"title": "Production", "help": "Records the trajectory.", "inputs": [
+            _setting("steps", "Steps", node=production, minimum=1),
+            _setting("save_every", "Save every", "steps", node=production, minimum=1,
+                     help="Frame spacing sets the highest frequency vibrational EELS can show."),
+            _setting("ensemble", "Ensemble", node=production,
+                     help="NVE leaves the vibrations undisturbed; NVT holds the temperature."),
+            _setting("settling_steps", "Steps before the first frame", node=production, minimum=0),
+            _setting("friction_per_fs", "Friction", "1/fs", node=production, minimum=0,
+                     when=_only(f"{production}.ensemble", "nvt", reason="NVE has no friction.")),
+        ]},
+    ]
+
+
+def _dynamics_plots() -> List[Dict[str, Any]]:
+    """Return the live plots of relaxation, equilibration and production.
+
+    Returns
+    -------
+    list[dict]
+        The equilibration plots draw the same numbers, and the same limits,
+        that decide whether equilibration has converged.
+    """
+    relax, equilibrate, production = "relax_structure", "equilibrate_structure", "run_molecular_dynamics"
+    return [
+        _lines("Largest force", relax, "relaxation", "eV/Å", [("max_force", "Largest force")],
+               [("force_target", "Target")], x="step"),
+        _lines("Energy while relaxing", relax, "relaxation", "eV/atom", [("energy_per_atom", "Energy")], x="step"),
+        _lines("Temperature while equilibrating", equilibrate, "equilibration", "K", [("temperature", "Temperature")],
+               [("temperature_target", "Target"), ("temperature_low", "Lowest allowed"),
+                ("temperature_high", "Highest allowed")]),
+        _lines("Energy while equilibrating", equilibrate, "equilibration", "eV/atom", [("energy_per_atom", "Energy")]),
+        _lines("Temperature spread", equilibrate, "equilibration", "K", [("temperature_spread", "Spread")],
+               [("temperature_spread_limit", "Limit")]),
+        _lines("Relative energy spread", equilibrate, "equilibration", "", [("energy_spread", "Spread")],
+               [("energy_spread_limit", "Limit")]),
+        _lines("Temperature", production, "production", "K", [("temperature", "Temperature")],
+               [("temperature_target", "Target")]),
+        _lines("Energy", production, "production", "eV/atom", [("energy_per_atom", "Energy")]),
+        _lines("Energy drift", production, "production", "meV/atom", [("energy_drift", "Drift")]),
+        _lines("Frames saved", production, "production", "", [("frames_saved", "Frames")]),
+    ]
+
+
+def _multislice_plots() -> List[Dict[str, Any]]:
+    """Return the live image and its convergence with the number of frames.
+
+    Returns
+    -------
+    list[dict]
+        Two plots of ``propagate_multislice``.
+    """
+    return [
+        {"title": "HAADF averaged so far", "node": "propagate_multislice", "phase": "multislice", "image": "adf"},
+        _lines("Change of the image with each frame", "propagate_multislice", "multislice", "%",
+               [("image_change", "Change")], x="frame"),
+    ]
+
+
+def _multislice_panel() -> Dict[str, Any]:
+    """Return the Multislice panel.
+
+    Returns
+    -------
+    dict
+        The declaration for :func:`pyslice.pipeline_factories.multislice`.
+    """
+    frozen, frames, propagate = ATOMS_FROZEN_PHONONS, ATOMS_TRAJECTORY, "propagate_multislice"
+    image = _only("haadf", True, reason="The HAADF image is off.")
+    return {
+        "target": "multislice", "kind": "run-panel", "title": "Multislice", "panel": "Multislice", "order": 0,
+        "help": "Sends an electron probe through the atoms slice by slice, and measures what comes out.",
+        "data": [{"binding": "structure", "label": "Structure or trajectory", "profile": "atomic-structure"}],
+        "sections": [
+            {"title": "Atoms", "inputs": [
+                _setting("atoms", "Atoms", help="Frozen phonons shake the atoms at random. MD frames move them as they really would."),
+                _setting("count", "Configurations", node=frozen, minimum=1,
+                         when=_only("atoms", frozen, reason="Only frozen phonons use this.")),
+                _setting("rms_displacement_angstrom", "RMS displacement", "Å", node=frozen, minimum=0,
+                         help="Length in three dimensions; along one axis it is this over the square root of 3.",
+                         when=_only("atoms", frozen, reason="Only frozen phonons use this.")),
+                _setting("seed", "Random seed", node=frozen, minimum=0,
+                         when=_only("atoms", frozen, reason="Only frozen phonons use this.")),
+                *(_setting(keyword, label, node=frames, minimum=low, help=text,
+                           when=_only("atoms", frames, reason="Only an MD trajectory has these frames."))
+                  for keyword, label, low, text in (
+                      ("start", "First frame", 0, "Counted from 0."),
+                      ("stop", "Stop before frame", 0, "0 uses every frame to the end."),
+                      ("every", "Use every", 1, "1 uses every frame, 2 every second one."),
+                  )),
+            ]},
+            {"title": "Engine", "inputs": [
+                _setting("method", "Engine", node=propagate,
+                         help="PRISM gives the same answer from shared plane waves. It is faster for many probe "
+                              "positions, and cannot use a defocus."),
+            ]},
+            {"title": "Beam", "inputs": [
+                _setting("voltage_eV", "Voltage", "eV", node=propagate, minimum=0),
+                _setting("aperture_mrad", "Convergence angle", "mrad", node=propagate, minimum=0,
+                         help="0 is a parallel beam."),
+                _setting("defocus_angstrom", "Defocus", "Å", node=propagate,
+                         when=_only(f"{propagate}.method", "multislice", reason="PRISM does not support defocus yet.")),
+            ]},
+            {"title": "Scan and grid", "inputs": [
+                _setting("scan_pixels", "Probe positions per side", node=propagate, minimum=1),
+                _setting("sampling_angstrom", "Pixel size of the wave", "Å", node=propagate, minimum=0),
+                _setting("slice_thickness_angstrom", "Slice thickness", "Å", node=propagate, minimum=0),
+            ]},
+            {"title": "Speed and memory", "advanced": True, "inputs": [
+                _setting("max_angle_mrad", "Largest angle kept", "mrad", node=propagate, minimum=0, help="0 keeps every angle."),
+                _setting("probe_window_angstrom", "Probe window", "Å", node=propagate, minimum=0,
+                         help="0 propagates each probe through the whole cell.",
+                         when=_only(f"{propagate}.method", "multislice", reason="PRISM has no probe window.")),
+            ]},
+            {"title": "HAADF image", "switch": "haadf", "inputs": [
+                _setting("adf_inner_mrad", "Inner angle", "mrad", minimum=0),
+                _setting("adf_outer_mrad", "Outer angle", "mrad", minimum=0),
+            ]},
+            {"title": "4D-STEM", "switch": "diffraction_4dstem", "help": "A diffraction pattern at every probe position.", "inputs": []},
+            {"title": "Exit wave", "switch": "exit_wave", "help": "The complex wave leaving the sample.", "inputs": []},
+            {"title": "Vibrational EELS (TACAW)", "switch": "vibrational_eels",
+             "help": "Fourier transforms the exit waves along time.",
+             "when": _only("atoms", frames, reason="Needs MD frames in time order; frozen phonons have no time axis."),
+             "inputs": [
+                 _setting("temperature_K", "Bose correction temperature", "K", node="vibrational_eels", minimum=0,
+                          help="0 leaves the classical intensities."),
+                 _setting("fold_gain_loss", "Fold gain onto loss", node="vibrational_eels"),
+             ]},
+        ],
+        "plots": _multislice_plots(),
+    }
+
+
+def step_frontends() -> List[Dict[str, Any]]:
+    """Return PySlice's panel declarations.
+
+    Registered under the ``pysea.sea_eco.step_frontends`` entry-point group.
+
+    Returns
+    -------
+    list[dict]
+        The Molecular dynamics and Multislice panels, and the one-run
+        vibrational EELS calculation inside the Molecular dynamics panel.
+
+    See Also
+    --------
+    pyslice.pipeline_factories : The pipelines they run.
+
+    Examples
+    --------
+    >>> [entry["target"] for entry in step_frontends()]
+    ['molecular_dynamics', 'multislice', 'vibrational_eels_from_md']
+    """
+    structure = [{"binding": "structure", "label": "Structure", "profile": "atomic-structure"}]
+    dynamics = [*_force_field_sections(), *_dynamics_sections()]
+    production = dynamics[-1]
+    propagate = "propagate_multislice"
+    return [
+        {
+            "target": "molecular_dynamics", "kind": "run-panel", "title": "MD trajectory",
+            "panel": "Molecular dynamics", "order": 0,
+            "help": "Relaxes the atoms, brings them to temperature, and records a trajectory.",
+            "data": structure,
+            "sections": [*dynamics[:-1], {**production, "switch": "production"}],
+            "plots": _dynamics_plots(),
+        },
+        _multislice_panel(),
+        {
+            "target": "vibrational_eels_from_md", "kind": "run-panel", "title": "Vibrational EELS in one run",
+            "panel": "Molecular dynamics", "order": 1,
+            "help": "Runs MD, then propagates every saved frame and Fourier transforms along time (TACAW).",
+            "data": structure,
+            "sections": [
+                *dynamics,
+                {"title": "Beam and grid", "inputs": [
+                    _setting("voltage_eV", "Voltage", "eV", node=propagate, minimum=0),
+                    _setting("aperture_mrad", "Convergence angle", "mrad", node=propagate, minimum=0),
+                    _setting("scan_pixels", "Probe positions per side", node=propagate, minimum=1),
+                    _setting("sampling_angstrom", "Pixel size of the wave", "Å", node=propagate, minimum=0),
+                    _setting("slice_thickness_angstrom", "Slice thickness", "Å", node=propagate, minimum=0),
+                ]},
+                {"title": "Spectrum", "inputs": [
+                    _setting("temperature_K", "Bose correction temperature", "K", node="vibrational_eels", minimum=0,
+                             help="0 leaves the classical intensities."),
+                    _setting("fold_gain_loss", "Fold gain onto loss", node="vibrational_eels"),
+                ]},
+            ],
+            "plots": [*_dynamics_plots(), *_multislice_plots()],
+        },
+    ]

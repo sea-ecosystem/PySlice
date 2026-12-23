@@ -14,7 +14,7 @@ conforming, validated collection with no explicit conversion call.
 from __future__ import annotations
 
 from collections import Counter
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Literal, Optional
 
 import numpy as np
 
@@ -28,6 +28,7 @@ def trajectory_to_atomic_structure(
     source: Optional[Dict[str, Any]] = None,
     build: Optional[Dict[str, Any]] = None,
     validate: bool = True,
+    context: Literal["time", "configuration"] = "time",
 ) -> Any:
     """Build a marked ``atomic-structure`` collection from a trajectory.
 
@@ -60,6 +61,11 @@ def trajectory_to_atomic_structure(
         Build record recorded at ``Metadata.build``.
     validate : bool, optional
         Validate against the profile before marking, by default True.
+    context : {"time", "configuration"}, optional
+        What several frames are. ``"time"`` (the default) gives them a
+        calibrated ``time`` axis in ps. ``"configuration"`` is for frames with
+        no order in time, such as frozen-phonon configurations. One frame has
+        no context axis either way.
 
     Returns
     -------
@@ -123,12 +129,16 @@ def trajectory_to_atomic_structure(
             values=np.arange(n_frames) * float(trajectory.timestep or 0.0),
         )
 
+    def configuration_axis() -> Any:
+        """Return a fresh ``configuration`` context axis: frames in no time order."""
+        return Dimension(name="configuration", size=n_frames, scale=1, offset=0)
+
     def vector_field(array: np.ndarray, member: str, units: str) -> Any:
         """Build one (*context, atom, coordinate) member Signal."""
         axes = [atom_axis(), coordinate_axis()]
         data = np.asarray(array, dtype=float)
         if contextual:
-            axes.insert(0, time_axis())
+            axes.insert(0, configuration_axis() if context == "configuration" else time_axis())
         else:
             data = data[0]
         return Signal(
@@ -276,7 +286,8 @@ def atomic_structure_to_trajectory(structure: Any) -> Any:
     converted to Å and velocities to Å/ps from the members' own value units
     (sea-Sculpt writes nanometres); the input is never modified. A static
     structure gives a one-frame trajectory with timestep 0; a ``time``
-    context must be calibrated in ps and uniformly spaced.
+    context must be calibrated in ps and uniformly spaced. A ``configuration``
+    context (frozen phonons) has no time order and gives timestep 0.
 
     Parameters
     ----------
@@ -318,14 +329,18 @@ def atomic_structure_to_trajectory(structure: Any) -> Any:
     position = atoms["position"]
     cell = structure["cell"]["cell"]
     names = position.dimensions.get_names()
-    if names not in (["atom", "coordinate"], ["time", "atom", "coordinate"]) or cell.dimensions.get_names() != [
+    if names not in (
+        ["atom", "coordinate"], ["time", "atom", "coordinate"], ["configuration", "atom", "coordinate"],
+    ) or cell.dimensions.get_names() != [
         "cell_vector",
         "coordinate",
     ]:
-        raise ValueError("Atomic position or cell axes are not (time,) atom, coordinate and cell_vector, coordinate.")
+        raise ValueError("Atomic position or cell axes are not (time or configuration,) atom, coordinate and cell_vector, coordinate.")
     positions = np.asarray(position.data, dtype=float)
     if names == ["atom", "coordinate"]:
         positions = positions[np.newaxis, ...]
+        timestep = 0.0
+    elif names[0] == "configuration":
         timestep = 0.0
     else:
         time_axis = position.dimensions[0]

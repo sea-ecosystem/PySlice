@@ -67,6 +67,14 @@ Loader → Trajectory → (optional MD: ORBMDCalculator/FAIRChemMDCalculator)
   category `simulation`), registered through the `pysea.sea_eco.pipeline_nodes`
   entry point; built via `seashell.pipeline_node`. Reads structures with
   `atomic_structure_to_trajectory`.
+- `src/pyslice/pipeline_steps.py` — the plain functions behind the nodes: relax,
+  equilibrate, MD, frozen phonons, frame selection, propagate, and one step per
+  measurement. One operation each; they take and return sea-eco objects.
+- `src/pyslice/pipeline_factories.py` — the ready-made pipelines
+  (`molecular_dynamics`, `multislice`, `vibrational_eels_from_md`).
+- `src/pyslice/step_frontends.py` — the settings and live plots a host draws
+  for those pipelines (sea-eco PIPE-29 `run-panel`), as data. A new keyword a
+  user should set is added here too.
 - `src/pyslice/data/seashell.py` — **the only module that imports sea-eco**.
   The resolution layer: real containers or dummy stand-ins, `resolve()`,
   `register_resolver()`, `adopt_signal_state()`.
@@ -151,6 +159,8 @@ subagents are the workers. The parameter physics lives ONCE, in
 - **Blocking compute:** `MultisliceCalculator.run()` and MD `run()` block
   with tqdm and have no cancel hook; native/GPU code can hard-crash the
   process. Run them behind a subprocess/job boundary in host applications.
+  They end early, keeping the frames done, only when the host answers
+  sea-eco's stop check (PIPE-31), tested between frames or MD steps.
 - **Results ARE sea-eco objects; resolution is implicit.** With sea-eco
   importable, `WFData`/`HAADFData`/`TACAWData` are first-class `Signal`s
   (name, `Provenance`, `Analysis`, dimension signature — via
@@ -174,7 +184,7 @@ subagents are the workers. The parameter physics lives ONCE, in
 ## Testing
 
 ```bash
-python -m pytest -q tests/test_*.py tests/04_adf_calculator.py tests/18_cache_output_api.py tests/25_review_regressions.py tests/27_mcp_service.py tests/28_databases.py tests/29_slab_builder.py tests/30_plan_simulation.py tests/31_sea_file_export.py tests/32_seashell_resolution.py tests/34_pipeline_nodes.py
+python -m pytest -q tests/test_*.py tests/04_adf_calculator.py tests/18_cache_output_api.py tests/25_review_regressions.py tests/27_mcp_service.py tests/28_databases.py tests/29_slab_builder.py tests/30_plan_simulation.py tests/31_sea_file_export.py tests/32_seashell_resolution.py tests/34_pipeline_nodes.py tests/35_simulation_pipelines.py
 ```
 
 The numbered regression files must be named explicitly for pytest discovery.
@@ -288,9 +298,13 @@ with `pysea-refresh-wiki`, which finds the slice by its `meta.json`.
 - `src/pyslice/multislice/potentials.py`
 - `src/pyslice/multislice/sed.py` — Spectral Energy Density: phonon dispersions.
 - `src/pyslice/multislice/trajectory.py` — Core trajectory data structure for molecular dynamics data.
+- `src/pyslice/nodes.py` — PySlice's sea-eco pipeline nodes: a simulation as an ordinary pipeline step.
+- `src/pyslice/pipeline_factories.py` — Ready-made simulation pipelines, for sea-eco's pipeline catalog.
+- `src/pyslice/pipeline_steps.py` — The steps of a PySlice simulation, one function each, for pipelines and scripts.
 - `src/pyslice/postprocessing/haadf_data.py` — HAADF (High Angle Annular Dark Field) data structure.
 - `src/pyslice/postprocessing/tacaw_data.py` — Core data structure for TACAW EELS calculations.
 - `src/pyslice/postprocessing/testtools.py` — Small regression-test utilities used by numbered example scripts.
 - `src/pyslice/postprocessing/wf_data.py` — Wave function data structure.
+- `src/pyslice/step_frontends.py` — The simulation panels PySlice asks a host to draw, declared as data.
 
 <!-- REPO-MAP-END -->

@@ -6,6 +6,7 @@ the guide relevant to the next decision:
 - [Loading trajectories](loading-trajectories.md)
 - [Multislice grids](multislice-grids.md)
 - [STEM and 4D-STEM](stem-and-4dstem.md)
+- [Simulation pipelines](simulation-pipelines.md)
 - [TACAW analysis](tacaw-analysis.md)
 - [MD to TACAW](md-to-tacaw.md)
 - [Results and storage](results-and-storage.md)
@@ -21,6 +22,7 @@ unless they explicitly report convergence.
 loading-trajectories
 multislice-grids
 stem-and-4dstem
+simulation-pipelines
 tacaw-analysis
 md-to-tacaw
 results-and-storage

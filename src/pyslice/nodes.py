@@ -7,7 +7,11 @@ through :func:`pyslice.data.seashell.pipeline_node`, so this module imports no
 sea-eco name directly and :func:`catalog_nodes` returns nothing when sea-eco
 is absent.
 
-The node reads a structure the way the rest of the ecosystem stores one, a
+``simulate_stem_haadf`` runs a whole HAADF simulation without keeping any wave.
+The other nodes are the steps of :mod:`pyslice.pipeline_steps`, which
+:mod:`pyslice.pipeline_factories` connects into pipelines.
+
+``simulate_stem_haadf`` reads a structure the way the rest of the ecosystem stores one, a
 marked ``atomic-structure`` collection (sea-eco ``signal-containers``), and
 returns the calibrated HAADF Signal :class:`MultisliceCalculator` produces.
 """
@@ -19,6 +23,7 @@ from typing import Any, Dict
 
 import numpy as np
 
+from . import pipeline_steps
 from .data import seashell
 
 
@@ -102,8 +107,9 @@ def simulate_stem_haadf(
 
     Notes
     -----
-    The run blocks until done and has no cancel hook; a host runs it behind
-    a worker process (CLAUDE.md, "Blocking compute").
+    The run blocks until done. It reports readings and can be asked to stop
+    between frames, but not within one; a host runs it behind a worker process
+    (CLAUDE.md, "Blocking compute").
     """
     from .data.atomic_structure import atomic_structure_to_trajectory
     from .io.build import centered_scan_grid, orthogonalize_trajectory
@@ -167,12 +173,12 @@ def catalog_nodes() -> Dict[str, Any]:
 
     Examples
     --------
-    >>> sorted(catalog_nodes())  # doctest: +SKIP
-    ['simulate_stem_haadf']
+    >>> "propagate_multislice" in catalog_nodes()  # doctest: +SKIP
+    True
     """
     if not seashell.sea_available:
         return {}
-    return {
+    nodes = {
         "simulate_stem_haadf": seashell.pipeline_node(
             simulate_stem_haadf,
             name="simulate_stem_haadf",
@@ -196,3 +202,16 @@ def catalog_nodes() -> Dict[str, Any]:
             ],
         ),
     }
+    # Each step's function carries its name; what the catalog says of it is beside it.
+    for name, options in pipeline_steps.simulation_steps().items():
+        nodes[name] = seashell.pipeline_node(
+            getattr(pipeline_steps, name),
+            name=name,
+            category="simulation",
+            method_name=name,
+            unwrap_signal_inputs=False,
+            consume_collections=True,
+            origin="pyslice",
+            **options,
+        )
+    return nodes

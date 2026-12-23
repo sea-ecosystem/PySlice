@@ -85,4 +85,6 @@ image = node.execute(trajectory.sea, scan_pixels=16, adf_inner_mrad=60, adf_oute
 ```
 
 Its defaults (0.05 Å sampling, 60 to 150 mrad) keep the detector inside the
-wave's bandwidth; coarser sampling needs smaller angles (see above).
+wave's bandwidth; coarser sampling needs smaller angles (see above). To choose
+frozen phonons or MD frames, or to measure several things from one propagation,
+use the `multislice` pipeline: [Simulation pipelines](simulation-pipelines.md).
