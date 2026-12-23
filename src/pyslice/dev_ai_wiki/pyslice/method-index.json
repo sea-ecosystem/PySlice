@@ -4033,6 +4033,18 @@
   },
   {
     "class": null,
+    "method": "fast_stem_image",
+    "kind": "method",
+    "signature": "fast_stem_image(frames, elements, xs, ys, aperture_mrad, voltage_eV, defocus_angstrom)",
+    "doc": "Return the Fast-STEM image averaged over frames.",
+    "source_path": "src/pyslice/multislice/fast_stem.py",
+    "source_lineno": 71,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/fast_stem.md",
+    "wiki_lineno": 17,
+    "wiki_method_lineno": null
+  },
+  {
+    "class": null,
     "method": "m_effective",
     "kind": "method",
     "signature": "m_effective(eV)",
@@ -4086,7 +4098,7 @@
     "signature": "create_batched_probes(base_probe, probe_positions, backend, device)",
     "doc": "Build a Probe with one shifted copy per position in probe_positions.",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 922,
+    "source_lineno": 927,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 61,
     "wiki_method_lineno": null
@@ -4098,7 +4110,7 @@
     "signature": "Propagate(probe, potential, backend, device, progress, onthefly, store_all_slices, stored_slice_indices, _operators)",
     "doc": "Multislice wave propagation (Kirkland 2010, \u00a76.5).",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 993,
+    "source_lineno": 998,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 66,
     "wiki_method_lineno": null
@@ -4110,7 +4122,7 @@
     "signature": "calculateObject(probe, exitwave, guessedObject, backend, weighting, dz, damping)",
     "doc": "Recover the projected potential slice from a known entrance and exit wave.",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 1131,
+    "source_lineno": 1136,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 71,
     "wiki_method_lineno": null
@@ -4122,7 +4134,7 @@
     "signature": "__init__(self, xs, ys, mrad, eV, backend, device, gaussianVOA, preview, nkx, nky, kth)",
     "doc": "",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 713,
+    "source_lineno": 718,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 154,
     "wiki_method_lineno": 167
@@ -4134,7 +4146,7 @@
     "signature": "applyShifts(self)",
     "doc": "Populate _array with the complex sinusoids for each Fourier component.",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 778,
+    "source_lineno": 783,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 154,
     "wiki_method_lineno": 172
@@ -4146,7 +4158,7 @@
     "signature": "calculateProbesFromS(self, array, positions, chunksize, load_into, ADF)",
     "doc": "Reconstruct real-space probe exit waves from the S-matrix columns.",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 799,
+    "source_lineno": 804,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 154,
     "wiki_method_lineno": 177
@@ -4158,7 +4170,7 @@
     "signature": "copy(self, selected_probes)",
     "doc": "",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 893,
+    "source_lineno": 898,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 154,
     "wiki_method_lineno": 182
@@ -4170,7 +4182,7 @@
     "signature": "array(self)",
     "doc": "",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 914,
+    "source_lineno": 919,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 154,
     "wiki_method_lineno": 187
@@ -4206,7 +4218,7 @@
     "signature": "applyShifts(self)",
     "doc": "Expand the (nc,1,nx,ny) template array to (nc,npt,nx,ny) by shifting",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 365,
+    "source_lineno": 370,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 78,
     "wiki_method_lineno": 107
@@ -4218,7 +4230,7 @@
     "signature": "placeProbe(self, array, x, y)",
     "doc": "Shift the probe to real-space position (x, y) via a k-space phase ramp.",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 419,
+    "source_lineno": 424,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 78,
     "wiki_method_lineno": 112
@@ -4230,7 +4242,7 @@
     "signature": "defocus(self, dz)",
     "doc": "Apply a defocus of dz Angstroms to the probe.",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 474,
+    "source_lineno": 479,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 78,
     "wiki_method_lineno": 117
@@ -4242,7 +4254,7 @@
     "signature": "addTemporalDecoherence(self, sigma_eV, N)",
     "doc": "Simulate temporal (chromatic) decoherence by incoherently averaging",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 502,
+    "source_lineno": 507,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 78,
     "wiki_method_lineno": 122
@@ -4254,7 +4266,7 @@
     "signature": "addSpatialDecoherence(self, sigma_dz, N)",
     "doc": "Simulate spatial (focal) decoherence by incoherently averaging over",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 553,
+    "source_lineno": 558,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 78,
     "wiki_method_lineno": 127
@@ -4266,7 +4278,7 @@
     "signature": "aberrate(self, aberrations)",
     "doc": "Apply wavefront aberrations defined in the Cnm convention.",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 604,
+    "source_lineno": 609,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 78,
     "wiki_method_lineno": 132
@@ -4278,7 +4290,7 @@
     "signature": "copy(self, selected_probes)",
     "doc": "Deep copy, optionally selecting a subset of probe positions.",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 624,
+    "source_lineno": 629,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 78,
     "wiki_method_lineno": 137
@@ -4290,7 +4302,7 @@
     "signature": "array(self)",
     "doc": "CPU NumPy copy of the probe array.",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 664,
+    "source_lineno": 669,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 78,
     "wiki_method_lineno": 142
@@ -4302,7 +4314,7 @@
     "signature": "plot(self, filename, title)",
     "doc": "",
     "source_path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 668,
+    "source_lineno": 673,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/multislice.md",
     "wiki_lineno": 78,
     "wiki_method_lineno": 147
@@ -4770,9 +4782,9 @@
     "signature": "molecular_dynamics()",
     "doc": "Build structure -> relax -> equilibrate -> molecular dynamics.",
     "source_path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 124,
+    "source_lineno": 126,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_factories.md",
-    "wiki_lineno": 19,
+    "wiki_lineno": 20,
     "wiki_method_lineno": null
   },
   {
@@ -4782,9 +4794,21 @@
     "signature": "multislice()",
     "doc": "Build atoms -> propagate -> images, diffraction and spectra.",
     "source_path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 196,
+    "source_lineno": 221,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_factories.md",
-    "wiki_lineno": 24,
+    "wiki_lineno": 25,
+    "wiki_method_lineno": null
+  },
+  {
+    "class": null,
+    "method": "fast_stem",
+    "kind": "method",
+    "signature": "fast_stem()",
+    "doc": "Build atoms -> Fast-STEM image.",
+    "source_path": "src/pyslice/pipeline_factories.py",
+    "source_lineno": 278,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_factories.md",
+    "wiki_lineno": 30,
     "wiki_method_lineno": null
   },
   {
@@ -4794,9 +4818,9 @@
     "signature": "vibrational_eels_from_md()",
     "doc": "Build a structure -> molecular dynamics -> vibrational EELS.",
     "source_path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 263,
+    "source_lineno": 313,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_factories.md",
-    "wiki_lineno": 29,
+    "wiki_lineno": 35,
     "wiki_method_lineno": null
   },
   {
@@ -4808,7 +4832,7 @@
     "source_path": "src/pyslice/pipeline_steps.py",
     "source_lineno": 217,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 27,
+    "wiki_lineno": 28,
     "wiki_method_lineno": null
   },
   {
@@ -4820,7 +4844,7 @@
     "source_path": "src/pyslice/pipeline_steps.py",
     "source_lineno": 313,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 32,
+    "wiki_lineno": 33,
     "wiki_method_lineno": null
   },
   {
@@ -4832,7 +4856,7 @@
     "source_path": "src/pyslice/pipeline_steps.py",
     "source_lineno": 445,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 37,
+    "wiki_lineno": 38,
     "wiki_method_lineno": null
   },
   {
@@ -4844,7 +4868,7 @@
     "source_path": "src/pyslice/pipeline_steps.py",
     "source_lineno": 543,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 42,
+    "wiki_lineno": 43,
     "wiki_method_lineno": null
   },
   {
@@ -4856,7 +4880,7 @@
     "source_path": "src/pyslice/pipeline_steps.py",
     "source_lineno": 594,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 47,
+    "wiki_lineno": 48,
     "wiki_method_lineno": null
   },
   {
@@ -4868,7 +4892,19 @@
     "source_path": "src/pyslice/pipeline_steps.py",
     "source_lineno": 714,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 52,
+    "wiki_lineno": 53,
+    "wiki_method_lineno": null
+  },
+  {
+    "class": null,
+    "method": "simulate_fast_stem",
+    "kind": "method",
+    "signature": "simulate_fast_stem(structure, voltage_eV, aperture_mrad, defocus_angstrom, sampling_angstrom)",
+    "doc": "Approximate a dark-field image in seconds: Fast-STEM.",
+    "source_path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 899,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
+    "wiki_lineno": 60,
     "wiki_method_lineno": null
   },
   {
@@ -4878,9 +4914,9 @@
     "signature": "annular_dark_field(exit_waves, inner_mrad, outer_mrad)",
     "doc": "Sum the exit waves' intensity over an annular detector: a dark-field image.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1058,
+    "source_lineno": 1148,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 59,
+    "wiki_lineno": 65,
     "wiki_method_lineno": null
   },
   {
@@ -4890,9 +4926,9 @@
     "signature": "diffraction_4dstem(exit_waves)",
     "doc": "Return the diffraction pattern at every probe position: 4D-STEM data.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1099,
+    "source_lineno": 1189,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 64,
+    "wiki_lineno": 70,
     "wiki_method_lineno": null
   },
   {
@@ -4902,9 +4938,9 @@
     "signature": "exit_wave(exit_waves)",
     "doc": "Return the exit waves in real space, as an ideal microscope would image them.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1130,
+    "source_lineno": 1220,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 69,
+    "wiki_lineno": 75,
     "wiki_method_lineno": null
   },
   {
@@ -4914,9 +4950,9 @@
     "signature": "vibrational_eels(exit_waves, temperature_K, fold_gain_loss)",
     "doc": "Turn exit waves over time into vibrational EELS (the TACAW method).",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1173,
+    "source_lineno": 1263,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 74,
+    "wiki_lineno": 80,
     "wiki_method_lineno": null
   },
   {
@@ -4926,9 +4962,9 @@
     "signature": "simulation_steps()",
     "doc": "Return what a catalog says about each step, by function name.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1237,
+    "source_lineno": 1327,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 79,
+    "wiki_lineno": 85,
     "wiki_method_lineno": null
   },
   {
@@ -5670,7 +5706,7 @@
     "signature": "step_frontends()",
     "doc": "Return PySlice's panel declarations.",
     "source_path": "src/pyslice/step_frontends.py",
-    "source_lineno": 301,
+    "source_lineno": 347,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/step_frontends.md",
     "wiki_lineno": 17,
     "wiki_method_lineno": null

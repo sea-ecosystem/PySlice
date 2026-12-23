@@ -10,6 +10,7 @@ sea-eco's catalog, such as Poseidon. Each starts from a marked
 |---|---|
 | `molecular_dynamics` | relax → equilibrate → production; returns a trajectory |
 | `multislice` | choose the atoms → propagate once → measure what you ask for |
+| `fast_stem` | choose the atoms → an approximate dark-field image in seconds |
 | `vibrational_eels_from_md` | both of the above in one run, ending in a spectrum |
 
 ## Record a trajectory
@@ -62,6 +63,27 @@ has plane waves, and it accepts no defocus yet.
 The exit waves are kept in memory. For HAADF over a large scan use
 `simulate_stem_haadf` instead (see [STEM and 4D-STEM](stem-and-4dstem.md)).
 
+## A quick image with Fast-STEM
+
+```python
+from pyslice.pipeline_factories import fast_stem
+
+image = fast_stem().execute({"structure": structure, "atoms": "frozen phonons"})
+```
+
+Fast-STEM treats the whole sample as one slice and blurs each atom's squared
+projected potential with the focused probe. Use it to see where the columns
+are; use `multislice` when brightness matters. There are no detector angles, no
+channelling and no diffraction.
+
+Compared with multislice at 200 kV, 30 mrad and a detector of 80 to 160 mrad:
+
+| Sample | Pattern (correlation) | Brightness |
+|---|---|---|
+| SrTiO₃ [001], 4 to 156 Å | 0.98 to 0.99 | Ti-O relative to Sr is 6 to 37 % off; growth over this range is 42 times instead of 53 |
+| MoS₂, 1 layer | 0.99 | S₂ relative to Mo is a third too bright |
+| MoS₂, 2 to 8 layers | 0.99 | columns within 10 %; growth from 1 to 8 layers is 8 times instead of 10 |
+
 ## Watch it run, and stop it
 
 Every step reports numbers while it works. `record_readings` collects them:
@@ -79,7 +101,7 @@ traces = readings.to_signals()
 | relax | largest force, energy |
 | equilibrate | temperature, energy per atom, and the spreads the convergence test uses |
 | production | temperature, energy, frames saved |
-| propagate | the dark-field image averaged so far, and how much the last frame changed it |
+| propagate, Fast-STEM | the dark-field image averaged so far, and how much the last frame changed it |
 
 The last one tells you when you have enough frozen phonons: stop adding frames
 once the change is below what you care about. A host can also ask a run to

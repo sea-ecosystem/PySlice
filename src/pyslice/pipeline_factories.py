@@ -8,6 +8,8 @@ Each function builds one ordinary, editable sea-eco Pipeline from the nodes of
 ``multislice``
     static atoms, frozen phonons or trajectory frames -> propagate -> HAADF,
     4D-STEM, exit wave and vibrational EELS, each behind a switch.
+``fast_stem``
+    the same choice of atoms -> an approximate dark-field image in seconds.
 ``vibrational_eels_from_md``
     a structure to its vibrational spectrum in one run.
 
@@ -193,6 +195,29 @@ def _vibrational_spectrum(default: bool) -> Any:
     return part
 
 
+def _atoms_choice() -> Any:
+    """Return the choice of what the beam passes through.
+
+    Returns
+    -------
+    Pipeline
+        ``atoms``: static, frozen phonons or MD trajectory (PIPE-17), read from
+        ``"structure"`` and passed on as ``"chosen_atoms"``.
+    """
+    static = _step("select_trajectory_frames", alias=ATOMS_STATIC, start=0, stop=1)
+    static.short_description = "The first frame alone, without thermal motion."
+    frozen = _step("frozen_phonon_configurations", alias=ATOMS_FROZEN_PHONONS)
+    frames = _step("select_trajectory_frames", alias=ATOMS_TRAJECTORY)
+    alternatives = [static, frozen, frames]
+    for alternative in alternatives:
+        alternative.input_refs = ["structure"]
+    atoms = seashell.build_pipeline(
+        nodes=alternatives, name="Atoms", choose={"variable": "atoms", "default": ATOMS_STATIC, "result": "chosen_atoms"},
+    )
+    atoms.short_description = "What the beam passes through: one static structure, frozen phonons, or MD frames."
+    return atoms
+
+
 def multislice() -> Any:
     """Build atoms -> propagate -> images, diffraction and spectra.
 
@@ -222,17 +247,7 @@ def multislice() -> Any:
     ``static`` is the first frame of the structure, so a trajectory can also be
     imaged without its motion.
     """
-    static = _step("select_trajectory_frames", alias=ATOMS_STATIC, start=0, stop=1)
-    static.short_description = "The first frame alone, without thermal motion."
-    frozen = _step("frozen_phonon_configurations", alias=ATOMS_FROZEN_PHONONS)
-    frames = _step("select_trajectory_frames", alias=ATOMS_TRAJECTORY)
-    alternatives = [static, frozen, frames]
-    for alternative in alternatives:
-        alternative.input_refs = ["structure"]
-    atoms = seashell.build_pipeline(
-        nodes=alternatives, name="Atoms", choose={"variable": "atoms", "default": ATOMS_STATIC, "result": "chosen_atoms"},
-    )
-    atoms.short_description = "What the beam passes through: one static structure, frozen phonons, or MD frames."
+    atoms = _atoms_choice()
     propagate = _step(
         "propagate_multislice", parameters={"preview_inner_mrad": "adf_inner_mrad", "preview_outer_mrad": "adf_outer_mrad"},
     )
@@ -257,6 +272,41 @@ def multislice() -> Any:
     for measured in (image, diffraction, wave):
         pipeline.set_output_policy(measured, store_output=True)
     pipeline.parameters = dict(_DETECTOR_PARAMETERS)
+    return pipeline
+
+
+def fast_stem() -> Any:
+    """Build atoms -> Fast-STEM image.
+
+    ::
+
+        structure -> atoms: static | frozen phonons | MD trajectory -> simulate_fast_stem
+
+    Returns
+    -------
+    Pipeline
+        Bound to ``"structure"``, with the choice ``atoms`` (PIPE-17).
+
+    Raises
+    ------
+    ImportError
+        If sea-eco is not installed.
+
+    See Also
+    --------
+    multislice : The full calculation, from the same atoms.
+    """
+    atoms, image = _atoms_choice(), _step("simulate_fast_stem", output=True)
+    pipeline = _pipeline(
+        "fast_stem", [atoms, image],
+        "Approximate a dark-field image in seconds with Fast-STEM (PySlice).",
+        "Chooses the atoms, then blurs their squared projected potential with the focused probe. One slice, no "
+        "propagation.",
+        ["A first look before a multislice run, or many images quickly."],
+        ["Quantitative intensities, thick samples or a chosen detector: use the multislice pipeline."],
+    )
+    pipeline.bind_input(image, name="chosen_atoms")
+    pipeline.set_output_policy(image, store_output=True)
     return pipeline
 
 

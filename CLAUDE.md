@@ -57,6 +57,8 @@ Loader → Trajectory → (optional MD: ORBMDCalculator/FAIRChemMDCalculator)
   (setup/run), `SEDCalculator`.
 - `src/pyslice/multislice/multislice.py` — `Probe`, `PrismProbe`,
   `Propagate`, aberrations (abTEM Cnm convention).
+- `src/pyslice/multislice/fast_stem.py` — Fast-STEM: one-slice approximate
+  dark-field image; no detector angles, no exit wave.
 - `src/pyslice/multislice/potentials.py` — Kirkland potentials,
   `grid_from_trajectory`.
 - `src/pyslice/md/molecular_dynamics.py` — ASE MD with ML potentials
@@ -184,7 +186,7 @@ subagents are the workers. The parameter physics lives ONCE, in
 ## Testing
 
 ```bash
-python -m pytest -q tests/test_*.py tests/04_adf_calculator.py tests/18_cache_output_api.py tests/25_review_regressions.py tests/27_mcp_service.py tests/28_databases.py tests/29_slab_builder.py tests/30_plan_simulation.py tests/31_sea_file_export.py tests/32_seashell_resolution.py tests/34_pipeline_nodes.py tests/35_simulation_pipelines.py
+python -m pytest -q tests/test_*.py tests/04_adf_calculator.py tests/18_cache_output_api.py tests/25_review_regressions.py tests/27_mcp_service.py tests/28_databases.py tests/29_slab_builder.py tests/30_plan_simulation.py tests/31_sea_file_export.py tests/32_seashell_resolution.py tests/34_pipeline_nodes.py tests/35_simulation_pipelines.py tests/36_fast_stem.py
 ```
 
 The numbered regression files must be named explicitly for pytest discovery.
@@ -294,6 +296,7 @@ with `pysea-refresh-wiki`, which finds the slice by its `meta.json`.
 - `src/pyslice/md/__init__.py` — Molecular dynamics module for PySlice.
 - `src/pyslice/md/molecular_dynamics.py` — Molecular dynamics module for PySlice package.
 - `src/pyslice/multislice/calculators.py`
+- `src/pyslice/multislice/fast_stem.py` — Fast-STEM: a dark-field image from one projected potential, without propagation.
 - `src/pyslice/multislice/multislice.py` — multislice.py — Probe generation and multislice wave propagation.
 - `src/pyslice/multislice/potentials.py`
 - `src/pyslice/multislice/sed.py` — Spectral Energy Density: phonon dispersions.

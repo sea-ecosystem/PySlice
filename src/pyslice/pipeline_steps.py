@@ -896,6 +896,96 @@ def propagate_multislice(
     )
 
 
+def simulate_fast_stem(
+    structure: Any,
+    voltage_eV: float = 200_000.0,
+    aperture_mrad: float = 30.0,
+    defocus_angstrom: float = 0.0,
+    sampling_angstrom: float = 0.05,
+) -> Any:
+    """Approximate a dark-field image in seconds: Fast-STEM.
+
+    Treats the whole structure as one slice. Each atom's squared projected
+    potential is blurred by the focused probe, and frames are averaged. It
+    shows where columns are and roughly how bright, for a high-angle detector.
+
+    Parameters
+    ----------
+    structure : SignalCollection
+        A marked ``atomic-structure`` collection. Every frame is averaged:
+        frozen phonons, MD frames, or one static structure.
+    voltage_eV : float, optional
+        Accelerating voltage in eV, by default 200 kV.
+    aperture_mrad : float, optional
+        Probe semi-angle in mrad, by default 30.
+    defocus_angstrom : float, optional
+        Probe defocus in Å, by default 0. All atoms are at one focus.
+    sampling_angstrom : float, optional
+        Image pixel in Å, by default 0.05. The probe and the potential are
+        computed on the same pixels.
+
+    Returns
+    -------
+    Signal
+        Image named ``fast_stem`` over the whole cell (x, y in Å), in arbitrary
+        units. A run stopped early averages the frames finished.
+
+    Raises
+    ------
+    ValueError
+        If the structure or a setting is invalid.
+
+    See Also
+    --------
+    propagate_multislice : The full calculation.
+    pyslice.multislice.fast_stem.fast_stem_image : The calculation.
+
+    Notes
+    -----
+    Against multislice (200 kV, 30 mrad, detector 80 to 160 mrad), SrTiO3
+    [001] images correlate at 0.98 or better from 4 to 156 Å. The Ti-O column,
+    relative to Sr, is 6 to 37 % off, and brightness grows 42 times where
+    multislice gives 53. For one MoS2 layer the S2 column is a third too
+    bright. There are no detector angles, no channelling and no diffraction.
+    """
+    from .data.atomic_structure import atomic_structure_to_trajectory
+    from .io.build import orthogonalize_trajectory
+    from .multislice.fast_stem import fast_stem_image
+    from .multislice.potentials import grid_from_trajectory
+
+    if min(voltage_eV, aperture_mrad, sampling_angstrom) <= 0:
+        raise ValueError("Voltage, aperture and sampling must be positive: Fast-STEM needs a focused probe.")
+    trajectory, transformed = orthogonalize_trajectory(atomic_structure_to_trajectory(structure))
+    xs, ys, *_ = grid_from_trajectory(trajectory, sampling=float(sampling_angstrom))
+    image, done = fast_stem_image(
+        np.asarray(trajectory.positions, dtype=float), list(trajectory.atom_types), xs, ys, float(aperture_mrad),
+        float(voltage_eV), float(defocus_angstrom),
+    )
+    simulation = {
+        "method": "fast-stem",
+        "voltage_eV": float(voltage_eV),
+        "aperture_mrad": float(aperture_mrad),
+        "defocus_angstrom": float(defocus_angstrom),
+        "sampling_angstrom": float(sampling_angstrom),
+        "thickness_angstrom": float(trajectory.box_matrix[2, 2]),
+        "frames": done,
+        "stopped_early": done < trajectory.n_frames,
+    }
+    if transformed:
+        simulation["input_cell_transform"] = "minimal periodic orthogonal supercell"
+    return seashell.Signal(
+        image,
+        name="fast_stem",
+        dimensions=seashell.Dimensions(_scan_axes(xs, ys), nav_dimensions=[], det_dimensions=[0, 1]),
+        signal_quantities=seashell.SignalQuantities([seashell.Dimension(name="intensity", units="a.u.")]),
+        signal_type="HAADF",
+        metadata=seashell.Metadata({
+            "General": {"title": "Fast-STEM image", "signal_type": "HAADF"},
+            "Simulation": simulation,
+        }),
+    )
+
+
 def _to_numpy(array: Any) -> np.ndarray:
     """Return a backend array as numpy.
 
@@ -1289,6 +1379,15 @@ def simulation_steps() -> Dict[str, Dict[str, Any]]:
                                 "average image as frames are added.",
             "use_cases": ["Several measurements from one propagation.", "4D-STEM, exit waves and vibrational EELS."],
             "use_cases_avoid": ["HAADF over a large scan: use simulate_stem_haadf, which keeps no waves."],
+        },
+        "simulate_fast_stem": {
+            "short_description": "Approximate dark-field image in seconds, without propagation: Fast-STEM (PySlice).",
+            "long_description": "Blurs each atom's squared projected potential with the focused probe and averages "
+                                "the frames. The whole structure is one slice, so there are no detector angles, no "
+                                "channelling and no diffraction.",
+            "use_cases": ["A first look at a structure, or many images quickly.", "Column positions in thin samples."],
+            "use_cases_avoid": ["Quantitative column intensities, thickness or a chosen detector: use "
+                                "propagate_multislice."],
         },
         "annular_dark_field": {
             "short_description": "Dark-field image from exit waves over an annular detector (PySlice).",

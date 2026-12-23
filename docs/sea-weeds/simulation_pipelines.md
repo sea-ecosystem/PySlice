@@ -43,6 +43,18 @@ aperture, chosen from the cell size, and reproduces the multislice waves to
 rounding error. It does not interpolate, so it saves time only when scan
 positions outnumber plane waves.
 
+## Fast-STEM
+
+`multislice/fast_stem.py` is a separate node and pipeline, not a `method` of
+`propagate_multislice`: it has no exit wave, so nothing can be measured from it
+afterwards. It takes only the settings that reach the calculation. The potential
+is `Potential` for one atom and the probe is `Probe`, so both engines share
+their scattering factors and optics.
+
+The square is taken per atom. Squaring a column's summed potential makes
+brightness grow with the square of the thickness: 1,368 times from 4 to 156 Å
+of SrTiO₃, where multislice gives 53 and the per-atom sum 42.
+
 ## Adding to it
 
 1. Write the function in `pipeline_steps.py` and add it to `simulation_steps()`.
@@ -52,11 +64,11 @@ positions outnumber plane waves.
 
 ## Provenance and verification
 
-- Source: `pipeline_steps.py`, `nodes.py`, `pipeline_factories.py`,
+- Source: `pipeline_steps.py`, `multislice/fast_stem.py`, `nodes.py`, `pipeline_factories.py`,
   `step_frontends.py`, `data/seashell.py`.
 - Contracts: sea-eco `pipeline-editor` (PIPE-3 keywords, PIPE-17 choices,
   PIPE-29 frontends, PIPE-31 readings) and `signal-containers` (CONT-6).
-- Tests: `tests/35_simulation_pipelines.py`, `tests/34_pipeline_nodes.py`.
+- Tests: `tests/35_simulation_pipelines.py`, `tests/36_fast_stem.py`, `tests/34_pipeline_nodes.py`.
 - Guide: {doc}`../user-guide/simulation-pipelines`.
 - Not covered by tests: the ORB and FAIRChem force fields, which need their
   model weights. The tests use Lennard-Jones argon.
