@@ -28,6 +28,7 @@ pyslice = "pyslice.nodes:catalog_nodes"
 [project.entry-points."pysea.sea_eco.pipeline_factories"]
 molecular_dynamics = "pyslice.pipeline_factories:molecular_dynamics"
 multislice = "pyslice.pipeline_factories:multislice"
+fast_stem = "pyslice.pipeline_factories:fast_stem"
 vibrational_eels_from_md = "pyslice.pipeline_factories:vibrational_eels_from_md"
 
 [project.entry-points."pysea.sea_eco.step_frontends"]

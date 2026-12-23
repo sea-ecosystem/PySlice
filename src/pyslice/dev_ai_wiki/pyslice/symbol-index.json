@@ -49,7 +49,7 @@
     "name": "annular_dark_field",
     "qualname": "annular_dark_field",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1058,
+    "source_lineno": 1148,
     "signature": "annular_dark_field(exit_waves, inner_mrad, outer_mrad)",
     "doc": "Sum the exit waves' intensity over an annular detector: a dark-field image."
   },
@@ -166,7 +166,7 @@
     "name": "calculateObject",
     "qualname": "calculateObject",
     "path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 1131,
+    "source_lineno": 1136,
     "signature": "calculateObject(probe, exitwave, guessedObject, backend, weighting, dz, damping)",
     "doc": "Recover the projected potential slice from a known entrance and exit wave."
   },
@@ -238,7 +238,7 @@
     "name": "create_batched_probes",
     "qualname": "create_batched_probes",
     "path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 922,
+    "source_lineno": 927,
     "signature": "create_batched_probes(base_probe, probe_positions, backend, device)",
     "doc": "Build a Probe with one shifted copy per position in probe_positions."
   },
@@ -274,7 +274,7 @@
     "name": "diffraction_4dstem",
     "qualname": "diffraction_4dstem",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1099,
+    "source_lineno": 1189,
     "signature": "diffraction_4dstem(exit_waves)",
     "doc": "Return the diffraction pattern at every probe position: 4D-STEM data."
   },
@@ -346,7 +346,7 @@
     "name": "exit_wave",
     "qualname": "exit_wave",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1130,
+    "source_lineno": 1220,
     "signature": "exit_wave(exit_waves)",
     "doc": "Return the exit waves in real space, as an ideal microscope would image them."
   },
@@ -376,6 +376,24 @@
     "source_lineno": 1320,
     "signature": "class FAIRChemMDCalculator",
     "doc": "Molecular dynamics calculator using FAIRChem force fields."
+  },
+  {
+    "kind": "function",
+    "name": "fast_stem",
+    "qualname": "fast_stem",
+    "path": "src/pyslice/pipeline_factories.py",
+    "source_lineno": 278,
+    "signature": "fast_stem()",
+    "doc": "Build atoms -> Fast-STEM image."
+  },
+  {
+    "kind": "function",
+    "name": "fast_stem_image",
+    "qualname": "fast_stem_image",
+    "path": "src/pyslice/multislice/fast_stem.py",
+    "source_lineno": 71,
+    "signature": "fast_stem_image(frames, elements, xs, ys, aperture_mrad, voltage_eV, defocus_angstrom)",
+    "doc": "Return the Fast-STEM image averaged over frames."
   },
   {
     "kind": "function",
@@ -661,7 +679,7 @@
     "name": "molecular_dynamics",
     "qualname": "molecular_dynamics",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 124,
+    "source_lineno": 126,
     "signature": "molecular_dynamics()",
     "doc": "Build structure -> relax -> equilibrate -> molecular dynamics."
   },
@@ -670,7 +688,7 @@
     "name": "multislice",
     "qualname": "multislice",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 196,
+    "source_lineno": 221,
     "signature": "multislice()",
     "doc": "Build atoms -> propagate -> images, diffraction and spectra."
   },
@@ -769,7 +787,7 @@
     "name": "PrismProbe",
     "qualname": "PrismProbe",
     "path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 695,
+    "source_lineno": 700,
     "signature": "class PrismProbe",
     "doc": "PRISM algorithm probe representation."
   },
@@ -787,7 +805,7 @@
     "name": "Propagate",
     "qualname": "Propagate",
     "path": "src/pyslice/multislice/multislice.py",
-    "source_lineno": 993,
+    "source_lineno": 998,
     "signature": "Propagate(probe, potential, backend, device, progress, onthefly, store_all_slices, stored_slice_indices, _operators)",
     "doc": "Multislice wave propagation (Kirkland 2010, \u00a76.5)."
   },
@@ -1099,6 +1117,15 @@
   },
   {
     "kind": "function",
+    "name": "simulate_fast_stem",
+    "qualname": "simulate_fast_stem",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 899,
+    "signature": "simulate_fast_stem(structure, voltage_eV, aperture_mrad, defocus_angstrom, sampling_angstrom)",
+    "doc": "Approximate a dark-field image in seconds: Fast-STEM."
+  },
+  {
+    "kind": "function",
     "name": "simulate_stem_haadf",
     "qualname": "simulate_stem_haadf",
     "path": "src/pyslice/nodes.py",
@@ -1111,7 +1138,7 @@
     "name": "simulation_steps",
     "qualname": "simulation_steps",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1237,
+    "source_lineno": 1327,
     "signature": "simulation_steps()",
     "doc": "Return what a catalog says about each step, by function name."
   },
@@ -1147,7 +1174,7 @@
     "name": "step_frontends",
     "qualname": "step_frontends",
     "path": "src/pyslice/step_frontends.py",
-    "source_lineno": 301,
+    "source_lineno": 347,
     "signature": "step_frontends()",
     "doc": "Return PySlice's panel declarations."
   },
@@ -1273,7 +1300,7 @@
     "name": "vibrational_eels",
     "qualname": "vibrational_eels",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1173,
+    "source_lineno": 1263,
     "signature": "vibrational_eels(exit_waves, temperature_K, fold_gain_loss)",
     "doc": "Turn exit waves over time into vibrational EELS (the TACAW method)."
   },
@@ -1282,7 +1309,7 @@
     "name": "vibrational_eels_from_md",
     "qualname": "vibrational_eels_from_md",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 263,
+    "source_lineno": 313,
     "signature": "vibrational_eels_from_md()",
     "doc": "Build a structure -> molecular dynamics -> vibrational EELS."
   },

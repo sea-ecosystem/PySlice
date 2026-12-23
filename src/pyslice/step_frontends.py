@@ -224,6 +224,68 @@ def _multislice_plots() -> List[Dict[str, Any]]:
     ]
 
 
+def _atoms_section() -> Dict[str, Any]:
+    """Return the choice of static atoms, frozen phonons or MD frames.
+
+    Returns
+    -------
+    dict
+        The ``Atoms`` section of every beam panel.
+    """
+    frozen, frames = ATOMS_FROZEN_PHONONS, ATOMS_TRAJECTORY
+    return {"title": "Atoms", "inputs": [
+        _setting("atoms", "Atoms", help="Frozen phonons shake the atoms at random. MD frames move them as they really would."),
+        _setting("count", "Configurations", node=frozen, minimum=1,
+                 when=_only("atoms", frozen, reason="Only frozen phonons use this.")),
+        _setting("rms_displacement_angstrom", "RMS displacement", "Å", node=frozen, minimum=0,
+                 help="Length in three dimensions; along one axis it is this over the square root of 3.",
+                 when=_only("atoms", frozen, reason="Only frozen phonons use this.")),
+        _setting("seed", "Random seed", node=frozen, minimum=0,
+                 when=_only("atoms", frozen, reason="Only frozen phonons use this.")),
+        *(_setting(keyword, label, node=frames, minimum=low, help=text,
+                   when=_only("atoms", frames, reason="Only an MD trajectory has these frames."))
+          for keyword, label, low, text in (
+              ("start", "First frame", 0, "Counted from 0."),
+              ("stop", "Stop before frame", 0, "0 uses every frame to the end."),
+              ("every", "Use every", 1, "1 uses every frame, 2 every second one."),
+          )),
+    ]}
+
+
+def _fast_stem_panel() -> Dict[str, Any]:
+    """Return Fast-STEM, the second engine of the Multislice panel.
+
+    Returns
+    -------
+    dict
+        The declaration for :func:`pyslice.pipeline_factories.fast_stem`.
+    """
+    step = "simulate_fast_stem"
+    return {
+        "target": "fast_stem", "kind": "run-panel", "title": "Fast-STEM", "panel": "Multislice", "order": 1,
+        "help": "An approximate dark-field image in seconds: the whole sample is one slice. It places columns well, but "
+                "brightness is only a guide, already for a single layer. It has no detector angles, channelling or "
+                "diffraction.",
+        "data": [{"binding": "structure", "label": "Structure or trajectory", "profile": "atomic-structure"}],
+        "sections": [
+            _atoms_section(),
+            {"title": "Beam", "inputs": [
+                _setting("voltage_eV", "Voltage", "eV", node=step, minimum=0),
+                _setting("aperture_mrad", "Convergence angle", "mrad", node=step, minimum=0),
+                _setting("defocus_angstrom", "Defocus", "Å", node=step, help="One focus for the whole thickness."),
+            ]},
+            {"title": "Image", "inputs": [
+                _setting("sampling_angstrom", "Pixel size", "Å", node=step, minimum=0,
+                         help="The image covers the whole cell."),
+            ]},
+        ],
+        "plots": [
+            {"title": "Image averaged so far", "node": step, "phase": "fast_stem", "image": "adf"},
+            _lines("Change of the image with each frame", step, "fast_stem", "%", [("image_change", "Change")], x="frame"),
+        ],
+    }
+
+
 def _multislice_panel() -> Dict[str, Any]:
     """Return the Multislice panel.
 
@@ -232,30 +294,14 @@ def _multislice_panel() -> Dict[str, Any]:
     dict
         The declaration for :func:`pyslice.pipeline_factories.multislice`.
     """
-    frozen, frames, propagate = ATOMS_FROZEN_PHONONS, ATOMS_TRAJECTORY, "propagate_multislice"
+    frames, propagate = ATOMS_TRAJECTORY, "propagate_multislice"
     image = _only("haadf", True, reason="The HAADF image is off.")
     return {
         "target": "multislice", "kind": "run-panel", "title": "Multislice", "panel": "Multislice", "order": 0,
         "help": "Sends an electron probe through the atoms slice by slice, and measures what comes out.",
         "data": [{"binding": "structure", "label": "Structure or trajectory", "profile": "atomic-structure"}],
         "sections": [
-            {"title": "Atoms", "inputs": [
-                _setting("atoms", "Atoms", help="Frozen phonons shake the atoms at random. MD frames move them as they really would."),
-                _setting("count", "Configurations", node=frozen, minimum=1,
-                         when=_only("atoms", frozen, reason="Only frozen phonons use this.")),
-                _setting("rms_displacement_angstrom", "RMS displacement", "Å", node=frozen, minimum=0,
-                         help="Length in three dimensions; along one axis it is this over the square root of 3.",
-                         when=_only("atoms", frozen, reason="Only frozen phonons use this.")),
-                _setting("seed", "Random seed", node=frozen, minimum=0,
-                         when=_only("atoms", frozen, reason="Only frozen phonons use this.")),
-                *(_setting(keyword, label, node=frames, minimum=low, help=text,
-                           when=_only("atoms", frames, reason="Only an MD trajectory has these frames."))
-                  for keyword, label, low, text in (
-                      ("start", "First frame", 0, "Counted from 0."),
-                      ("stop", "Stop before frame", 0, "0 uses every frame to the end."),
-                      ("every", "Use every", 1, "1 uses every frame, 2 every second one."),
-                  )),
-            ]},
+            _atoms_section(),
             {"title": "Engine", "inputs": [
                 _setting("method", "Engine", node=propagate,
                          help="PRISM gives the same answer from shared plane waves. It is faster for many probe "
@@ -306,7 +352,8 @@ def step_frontends() -> List[Dict[str, Any]]:
     Returns
     -------
     list[dict]
-        The Molecular dynamics and Multislice panels, and the one-run
+        The Molecular dynamics and Multislice panels, Fast-STEM inside the
+        Multislice panel, and the one-run
         vibrational EELS calculation inside the Molecular dynamics panel.
 
     See Also
@@ -316,7 +363,7 @@ def step_frontends() -> List[Dict[str, Any]]:
     Examples
     --------
     >>> [entry["target"] for entry in step_frontends()]
-    ['molecular_dynamics', 'multislice', 'vibrational_eels_from_md']
+    ['molecular_dynamics', 'multislice', 'fast_stem', 'vibrational_eels_from_md']
     """
     structure = [{"binding": "structure", "label": "Structure", "profile": "atomic-structure"}]
     dynamics = [*_force_field_sections(), *_dynamics_sections()]
@@ -332,6 +379,7 @@ def step_frontends() -> List[Dict[str, Any]]:
             "plots": _dynamics_plots(),
         },
         _multislice_panel(),
+        _fast_stem_panel(),
         {
             "target": "vibrational_eels_from_md", "kind": "run-panel", "title": "Vibrational EELS in one run",
             "panel": "Molecular dynamics", "order": 1,

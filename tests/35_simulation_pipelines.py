@@ -203,7 +203,7 @@ def _panels():
 
 def test_every_panel_setting_exists_in_the_pipeline_it_runs():
     panels = _panels()
-    assert set(panels) == {"molecular_dynamics", "multislice", "vibrational_eels_from_md"}
+    assert set(panels) == {"molecular_dynamics", "multislice", "fast_stem", "vibrational_eels_from_md"}
     for target, panel in panels.items():
         pipeline = getattr(pipeline_factories, target)()
         bindings = set(pipeline._input_binding_names()) | set(pipeline.parameters)
@@ -236,6 +236,7 @@ def test_every_plotted_reading_is_reported():
     previous = eco.set_readings_handler(listen)
     try:
         pipeline.execute({"structure": squeezed})
+        pipeline_factories.fast_stem().execute({"structure": squeezed, "atoms": "frozen phonons"})
     finally:
         eco.set_readings_handler(previous)
     for panel in _panels().values():
