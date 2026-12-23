@@ -8,11 +8,11 @@
 |   `frozen_phonon_configurations(structure, count, rms_displacement_angstrom, seed)` | 42 |
 |   `select_trajectory_frames(structure, start, stop, every)` | 47 |
 |   `propagate_multislice(structure, voltage_eV, aperture_mrad, defocus_angstrom, slice_thickness_angstrom, sampling_angstrom, scan_pixels, probe_window_angstrom, max_angle_mrad, method, preview_inner_mrad, preview_outer_mrad)` | 52 |
-|   `annular_dark_field(exit_waves, inner_mrad, outer_mrad)` | 57 |
-|   `diffraction_4dstem(exit_waves)` | 62 |
-|   `exit_wave(exit_waves)` | 67 |
-|   `vibrational_eels(exit_waves, temperature_K, fold_gain_loss)` | 72 |
-|   `simulation_steps()` | 77 |
+|   `annular_dark_field(exit_waves, inner_mrad, outer_mrad)` | 59 |
+|   `diffraction_4dstem(exit_waves)` | 64 |
+|   `exit_wave(exit_waves)` | 69 |
+|   `vibrational_eels(exit_waves, temperature_K, fold_gain_loss)` | 74 |
+|   `simulation_steps()` | 79 |
 <!-- END AUTO-GENERATED TOC -->
 
 # pipeline_steps.py
@@ -53,6 +53,8 @@ Keep every nth frame of a trajectory, in order.
 Propagate the beam through every frame and keep the exit waves.
 
 PRISM takes every plane wave in the aperture (`_plane_waves_per_axis`) and scales by 1/(nx*ny), so it equals multislice; it is not interpolated. Too large a result is refused before computing (`_refuse_waves_beyond_memory`). `preview_*` only feeds the live image.
+
+A scan whose annular detector starts beyond the angles the sampling keeps reports that before the first frame, with the setting to change; the run still goes ahead, since the waves serve other measurements.
 
 ### `annular_dark_field(exit_waves, inner_mrad, outer_mrad)` *(line 1046)*
 Sum the exit waves' intensity over an annular detector: a dark-field image.

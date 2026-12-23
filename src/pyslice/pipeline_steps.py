@@ -764,7 +764,8 @@ def propagate_multislice(
         aperture has plane waves.
     preview_inner_mrad, preview_outer_mrad : float, optional
         Annulus of the image reported while the run goes on. It changes
-        nothing in the result; an outer angle of 0 turns it off.
+        nothing in the result; an outer angle of 0 turns it off. An annulus
+        beyond the angles kept is reported as a message when the run starts.
 
     Returns
     -------
@@ -803,6 +804,17 @@ def propagate_multislice(
     limit = _angle_limit_mrad(voltage_eV, sampling_angstrom)
     largest = min(limit, max_angle_mrad) if max_angle_mrad else limit
     preview = scan_pixels > 1 and 0 <= preview_inner_mrad < min(preview_outer_mrad, 0.9 * largest)
+    if scan_pixels > 1 and preview_outer_mrad > 0 and preview_inner_mrad >= largest:
+        # Said before the hours of propagation, not by the measuring step after them.
+        remedy = (
+            f"Use a sampling below {sampling_angstrom * limit / preview_inner_mrad:.3g} Å."
+            if preview_inner_mrad >= limit
+            else "Raise max_angle_mrad."
+        )
+        seashell.report_readings(message=(
+            f"No annular image can be measured from this run: the detector starts at {preview_inner_mrad:g} mrad "
+            f"and the waves are kept to {largest:.3g} mrad. {remedy}"
+        ))
     if preview and (max_angle_mrad or prism):
         preview_outer_mrad = min(preview_outer_mrad, 0.9 * largest)
     wavelength = limit * 1e-3 * 3 * sampling_angstrom  # the limit is wavelength / (3 * sampling)

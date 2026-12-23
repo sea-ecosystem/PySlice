@@ -49,7 +49,7 @@
     "name": "annular_dark_field",
     "qualname": "annular_dark_field",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1046,
+    "source_lineno": 1058,
     "signature": "annular_dark_field(exit_waves, inner_mrad, outer_mrad)",
     "doc": "Sum the exit waves' intensity over an annular detector: a dark-field image."
   },
@@ -274,7 +274,7 @@
     "name": "diffraction_4dstem",
     "qualname": "diffraction_4dstem",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1087,
+    "source_lineno": 1099,
     "signature": "diffraction_4dstem(exit_waves)",
     "doc": "Return the diffraction pattern at every probe position: 4D-STEM data."
   },
@@ -346,7 +346,7 @@
     "name": "exit_wave",
     "qualname": "exit_wave",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1118,
+    "source_lineno": 1130,
     "signature": "exit_wave(exit_waves)",
     "doc": "Return the exit waves in real space, as an ideal microscope would image them."
   },
@@ -1111,7 +1111,7 @@
     "name": "simulation_steps",
     "qualname": "simulation_steps",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1225,
+    "source_lineno": 1237,
     "signature": "simulation_steps()",
     "doc": "Return what a catalog says about each step, by function name."
   },
@@ -1273,7 +1273,7 @@
     "name": "vibrational_eels",
     "qualname": "vibrational_eels",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1161,
+    "source_lineno": 1173,
     "signature": "vibrational_eels(exit_waves, temperature_K, fold_gain_loss)",
     "doc": "Turn exit waves over time into vibrational EELS (the TACAW method)."
   },

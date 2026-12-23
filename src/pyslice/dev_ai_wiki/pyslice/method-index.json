@@ -4878,9 +4878,9 @@
     "signature": "annular_dark_field(exit_waves, inner_mrad, outer_mrad)",
     "doc": "Sum the exit waves' intensity over an annular detector: a dark-field image.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1046,
+    "source_lineno": 1058,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 57,
+    "wiki_lineno": 59,
     "wiki_method_lineno": null
   },
   {
@@ -4890,9 +4890,9 @@
     "signature": "diffraction_4dstem(exit_waves)",
     "doc": "Return the diffraction pattern at every probe position: 4D-STEM data.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1087,
+    "source_lineno": 1099,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 62,
+    "wiki_lineno": 64,
     "wiki_method_lineno": null
   },
   {
@@ -4902,9 +4902,9 @@
     "signature": "exit_wave(exit_waves)",
     "doc": "Return the exit waves in real space, as an ideal microscope would image them.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1118,
+    "source_lineno": 1130,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 67,
+    "wiki_lineno": 69,
     "wiki_method_lineno": null
   },
   {
@@ -4914,9 +4914,9 @@
     "signature": "vibrational_eels(exit_waves, temperature_K, fold_gain_loss)",
     "doc": "Turn exit waves over time into vibrational EELS (the TACAW method).",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1161,
+    "source_lineno": 1173,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 72,
+    "wiki_lineno": 74,
     "wiki_method_lineno": null
   },
   {
@@ -4926,9 +4926,9 @@
     "signature": "simulation_steps()",
     "doc": "Return what a catalog says about each step, by function name.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1225,
+    "source_lineno": 1237,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
-    "wiki_lineno": 77,
+    "wiki_lineno": 79,
     "wiki_method_lineno": null
   },
   {
