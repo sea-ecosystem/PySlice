@@ -39,8 +39,8 @@ Sub-skills (prefer the specific one when the task matches):
 - **Structure edits are Trajectory transforms, not `setup()` arguments** —
   tiling, zone-axis rotation, tilts, cropping, and frozen-phonon displacement
   all live on `Trajectory` and return new objects.
-- **The `atom_types` gotcha:** element-symbol strings on the ASE/CIF path,
-  integer type-ids on the OVITO path. Pass `atom_mapping={1: "B", 2: "N"}` to
+- **The `atom_types` gotcha:** element-symbol strings when the file
+  names its elements, atomic numbers when `atom_mapping` is given. Pass `atom_mapping={1: "B", 2: "N"}` to
   `Loader` for LAMMPS files; `Trajectory.to_ase()` assumes strings.
 - **Every frame is propagated.** Frame count = frozen-phonon configurations
   or MD snapshots; a single frame gives a static pattern with no thermal

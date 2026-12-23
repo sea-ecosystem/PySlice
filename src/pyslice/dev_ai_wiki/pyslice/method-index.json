@@ -1897,6 +1897,30 @@
   },
   {
     "class": null,
+    "method": "require_known_elements",
+    "kind": "method",
+    "signature": "require_known_elements(atom_types)",
+    "doc": "Refuse element symbols PySlice has no scattering potential for.",
+    "source_path": "src/pyslice/data/atomic_structure.py",
+    "source_lineno": 236,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/atomic_structure.md",
+    "wiki_lineno": null,
+    "wiki_method_lineno": null
+  },
+  {
+    "class": null,
+    "method": "atomic_structure_to_trajectory",
+    "kind": "method",
+    "signature": "atomic_structure_to_trajectory(structure)",
+    "doc": "Read a marked ``atomic-structure`` collection as a PySlice trajectory.",
+    "source_path": "src/pyslice/data/atomic_structure.py",
+    "source_lineno": 272,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/atomic_structure.md",
+    "wiki_lineno": null,
+    "wiki_method_lineno": null
+  },
+  {
+    "class": null,
     "method": "generate_uuid",
     "kind": "method",
     "signature": "generate_uuid()",
@@ -3097,12 +3121,24 @@
   },
   {
     "class": null,
+    "method": "pipeline_node",
+    "kind": "method",
+    "signature": "pipeline_node(callable, **options)",
+    "doc": "Wrap a PySlice function as a sea-eco :class:`PipelineNode`.",
+    "source_path": "src/pyslice/data/seashell.py",
+    "source_lineno": 225,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
+    "wiki_lineno": null,
+    "wiki_method_lineno": null
+  },
+  {
+    "class": null,
     "method": "register_resolver",
     "kind": "method",
     "signature": "register_resolver(type_name, resolver)",
     "doc": "Register how one PySlice type resolves to a sea-eco container.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 225,
+    "source_lineno": 261,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
     "wiki_lineno": 32,
     "wiki_method_lineno": null
@@ -3114,7 +3150,7 @@
     "signature": "resolve(obj, **kwargs)",
     "doc": "Return ``obj`` as a sea-eco container, resolving implicitly.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 255,
+    "source_lineno": 291,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
     "wiki_lineno": 37,
     "wiki_method_lineno": null
@@ -3126,7 +3162,7 @@
     "signature": "signal_defaults()",
     "doc": "Return the attribute defaults ``Signal.__init__`` would establish.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 315,
+    "source_lineno": 351,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
     "wiki_lineno": 42,
     "wiki_method_lineno": null
@@ -3138,7 +3174,7 @@
     "signature": "adopt_signal_state(signal, name)",
     "doc": "Give a PySlice result object the Signal state it did not initialize.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 346,
+    "source_lineno": 382,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
     "wiki_lineno": 47,
     "wiki_method_lineno": null
@@ -3217,6 +3253,30 @@
   },
   {
     "class": null,
+    "method": "orthogonalize_trajectory",
+    "kind": "method",
+    "signature": "orthogonalize_trajectory(trajectory)",
+    "doc": "Return an axis-aligned periodic copy of a trajectory for multislice.",
+    "source_path": "src/pyslice/io/build.py",
+    "source_lineno": 436,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/io/build.md",
+    "wiki_lineno": null,
+    "wiki_method_lineno": null
+  },
+  {
+    "class": null,
+    "method": "centered_scan_grid",
+    "kind": "method",
+    "signature": "centered_scan_grid(box_matrix, scan_pixels)",
+    "doc": "Return probe x and y positions for a square scan of the whole cell.",
+    "source_path": "src/pyslice/io/build.py",
+    "source_lineno": 517,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/io/build.md",
+    "wiki_lineno": null,
+    "wiki_method_lineno": null
+  },
+  {
+    "class": null,
     "method": "database_title",
     "kind": "method",
     "signature": "database_title(provider)",
@@ -3270,10 +3330,10 @@
     "signature": "__init__(self, filename, timestep, atom_mapping, atomic_numbers, element_names, ovitokwargs, atoms, index)",
     "doc": "Initialize a trajectory loader.",
     "source_path": "src/pyslice/io/loader.py",
-    "source_lineno": 109,
+    "source_lineno": 161,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/io/loader.md",
     "wiki_lineno": 22,
-    "wiki_method_lineno": 33
+    "wiki_method_lineno": 50
   },
   {
     "class": "Loader",
@@ -3282,10 +3342,10 @@
     "signature": "load(self)",
     "doc": "Load structure/trajectory from file or ASE Atoms object and return as Trajectory.",
     "source_path": "src/pyslice/io/loader.py",
-    "source_lineno": 370,
+    "source_lineno": 427,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/io/loader.md",
     "wiki_lineno": 22,
-    "wiki_method_lineno": 38
+    "wiki_method_lineno": 55
   },
   {
     "class": "Loader",
@@ -3294,10 +3354,10 @@
     "signature": "ase2Trajectory(self, atoms)",
     "doc": "Convert ASE Atoms or list of Atoms to Trajectory with \u00c5/ps velocities.",
     "source_path": "src/pyslice/io/loader.py",
-    "source_lineno": 717,
+    "source_lineno": 1046,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/io/loader.md",
     "wiki_lineno": 22,
-    "wiki_method_lineno": 43
+    "wiki_method_lineno": 60
   },
   {
     "class": null,
@@ -4606,6 +4666,30 @@
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/multislice/trajectory.md",
     "wiki_lineno": 38,
     "wiki_method_lineno": 185
+  },
+  {
+    "class": null,
+    "method": "simulate_stem_haadf",
+    "kind": "method",
+    "signature": "simulate_stem_haadf(structure, voltage_eV, aperture_mrad, defocus_angstrom, slice_thickness_angstrom, sampling_angstrom, scan_pixels, adf_inner_mrad, adf_outer_mrad)",
+    "doc": "Simulate a STEM HAADF image of an atomic structure by multislice.",
+    "source_path": "src/pyslice/nodes.py",
+    "source_lineno": 25,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/nodes.md",
+    "wiki_lineno": null,
+    "wiki_method_lineno": null
+  },
+  {
+    "class": null,
+    "method": "catalog_nodes",
+    "kind": "method",
+    "signature": "catalog_nodes()",
+    "doc": "Return PySlice's pipeline nodes, by name, for sea-eco's registry.",
+    "source_path": "src/pyslice/nodes.py",
+    "source_lineno": 139,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/nodes.md",
+    "wiki_lineno": null,
+    "wiki_method_lineno": null
   },
   {
     "class": "HAADFData",

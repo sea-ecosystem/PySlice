@@ -5,10 +5,9 @@ description = "Multislice electron scattering and TACAW vibrational EELS simulat
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "ase",
+    "ase>=3.26.0",
     "matplotlib",
     "numpy",
-    "ovito",
     "scipy",
     "tqdm",
     "typing-extensions",
@@ -21,6 +20,7 @@ test = ["pytest"]
 md = ["orb-models>=0.6.0; python_version < '3.13'"]
 mcp = ["mcp>=1.0.0,<2.0.0", "pydantic>=2.0"]
 sea = ["sea-eco"]
+ovito = ["ovito"]
 
 [project.entry-points."pysea.sea_eco.pipeline_nodes"]
 pyslice = "pyslice.nodes:catalog_nodes"

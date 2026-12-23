@@ -3,9 +3,9 @@
 |---------|------|
 | Module-level functions | 18 |
 | Loader | 22 |
-|   `Loader.__init__(self, filename, timestep, atom_mapping, atomic_numbers, element_names, ovitokwargs, atoms, index)` | 33 |
-|   `Loader.load(self)` | 38 |
-|   `Loader.ase2Trajectory(self, atoms)` | 43 |
+|   `Loader.__init__(self, filename, timestep, atom_mapping, atomic_numbers, element_names, ovitokwargs, atoms, index)` | 50 |
+|   `Loader.load(self)` | 55 |
+|   `Loader.ase2Trajectory(self, atoms)` | 60 |
 <!-- END AUTO-GENERATED TOC -->
 
 # loader.py
@@ -29,6 +29,23 @@ Load a file or ASE object into the internal ``Trajectory`` representation.
 | `Loader.ase2Trajectory(self, atoms)` | method | Convert ASE Atoms or list of Atoms to Trajectory with Å/ps velocities. |
 
 <!-- AI: add class-level notes and cross-links below -->
+
+**Which reader.** `load()` sends `.cif` to `_load_via_ase`; `_detect_ase_format()`
+names an ASE format in `_ASE_FORMATS` (LAMMPS text dump, LAMMPS data, extended
+XYZ, ASE traj, VASP) for `_load_frames_via_ase`; everything else goes to
+`_load_via_ovito`, which needs the `ovito` extra. Explicit `ovitokwargs` always
+select OVITO, except `{"atom_style": ...}` alone on a LAMMPS data file.
+
+**Rules both readers keep.** Positions relative to the cell origin; periodic
+jumps removed (image flags first, else `_unwrap_positions`, the rule of OVITO's
+`UnwrapTrajectoriesModifier`); one fixed cell; LAMMPS types never used as atomic
+numbers; plain XYZ gets its bounding box as cell; LAMMPS velocities unchanged.
+ASE quirks handled here: it drops `ix iy iz` columns and an orthogonal data
+file's origin, and scaled dump positions come back without the origin.
+**Difference:** the ASE reader sorts a dump's atoms by id. The OVITO reader keeps
+each frame's file order, so an unsorted dump mixes atoms between frames there.
+
+Tests: `tests/test_loader_ase_formats.py`, `tests/test_loader_contract.py`.
 
 ### `Loader.__init__(self, filename, timestep, atom_mapping, atomic_numbers, element_names, ovitokwargs, atoms, index)` *(line 109)*
 Initialize a trajectory loader.

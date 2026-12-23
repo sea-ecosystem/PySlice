@@ -6,7 +6,7 @@ convergence study.
 
 | I want to… | Script | Inputs/extras | Cost | Status |
 |---|---|---|---|---|
-| Verify structure and trajectory loading | `loading_trajectories.py` | bundled inputs; OVITO/ASE | light | canonical |
+| Verify structure and trajectory loading | `loading_trajectories.py` | bundled inputs; ASE | light | canonical |
 | Compute one static TEM pattern | `tem_diffraction.py` | no external input | light | canonical first run |
 | Compare frozen-phonon and MD HAADF | `haadf_stem.py` | bundled inputs | intermediate; GPU recommended | canonical |
 | Inspect probe aberrations in HAADF | `aberrations.py` | bundled CIF | intermediate; GPU recommended | canonical |

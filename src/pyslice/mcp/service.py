@@ -226,7 +226,7 @@ class LoadStructureInput(StrictModel):
         Output format for the response.
     """
 
-    path: str = Field(..., min_length=1, description="Structure/trajectory file path (CIF via ASE; XYZ/LAMMPS/traj via OVITO).")
+    path: str = Field(..., min_length=1, description="Structure/trajectory file path (CIF, XYZ, LAMMPS, ASE traj, POSCAR via ASE; other formats need pyslice[ovito]).")
     atom_mapping: Optional[Dict[str, int | str]] = Field(
         default=None,
         description="LAMMPS type-id to element mapping, e.g. {'1': 'B', '2': 'N'} or {'1': 5, '2': 7}.",
@@ -989,7 +989,7 @@ class PySliceService:
             ],
             "gotchas": {
                 "aperture": "aperture_mrad=0 means parallel beam (TEM/diffraction); >0 means a convergent STEM probe.",
-                "atom_types": "Element symbols (strings) on the ASE/CIF path, integer type ids on the OVITO path — pass atom_mapping for LAMMPS files.",
+                "atom_types": "Element symbols (strings) when the file names its elements, atomic numbers when atom_mapping is given — pass atom_mapping for LAMMPS files.",
                 "supercell": "Tiling, orientation, tilts, and frozen-phonon displacement are trajectory transforms, not setup() arguments.",
                 "frames": "Every trajectory frame is propagated; frame count = frozen-phonon configs or MD snapshots.",
                 "handles": "Handles are live in-memory objects; they do not survive a server restart — export .sea files to persist.",

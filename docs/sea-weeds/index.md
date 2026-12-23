@@ -82,7 +82,7 @@ This is the command that verified the tree as committed; it reports
 
 Heavy optional dependencies (OVITO, torch, ORB, FAIRChem, the MCP SDK, h5py,
 tqdm) are listed in `autodoc_mock_imports` in `docs/conf.py`, so the API
-section builds without a GPU or the off-PyPI OVITO wheel.
+section builds without a GPU or OVITO.
 
 PDF:
 

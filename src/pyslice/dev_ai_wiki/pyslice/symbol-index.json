@@ -31,7 +31,7 @@
     "name": "adopt_signal_state",
     "qualname": "adopt_signal_state",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 346,
+    "source_lineno": 382,
     "signature": "adopt_signal_state(signal, name)",
     "doc": "Give a PySlice result object the Signal state it did not initialize."
   },
@@ -79,6 +79,15 @@
     "source_lineno": 24,
     "signature": "atom_symbols(trajectory)",
     "doc": "Return element symbols for a trajectory's atom types."
+  },
+  {
+    "kind": "function",
+    "name": "atomic_structure_to_trajectory",
+    "qualname": "atomic_structure_to_trajectory",
+    "path": "src/pyslice/data/atomic_structure.py",
+    "source_lineno": 272,
+    "signature": "atomic_structure_to_trajectory(structure)",
+    "doc": "Read a marked ``atomic-structure`` collection as a PySlice trajectory."
   },
   {
     "kind": "class",
@@ -142,6 +151,24 @@
     "source_lineno": 1131,
     "signature": "calculateObject(probe, exitwave, guessedObject, backend, weighting, dz, damping)",
     "doc": "Recover the projected potential slice from a known entrance and exit wave."
+  },
+  {
+    "kind": "function",
+    "name": "catalog_nodes",
+    "qualname": "catalog_nodes",
+    "path": "src/pyslice/nodes.py",
+    "source_lineno": 139,
+    "signature": "catalog_nodes()",
+    "doc": "Return PySlice's pipeline nodes, by name, for sea-eco's registry."
+  },
+  {
+    "kind": "function",
+    "name": "centered_scan_grid",
+    "qualname": "centered_scan_grid",
+    "path": "src/pyslice/io/build.py",
+    "source_lineno": 517,
+    "signature": "centered_scan_grid(box_matrix, scan_pixels)",
+    "doc": "Return probe x and y positions for a square scan of the whole cell."
   },
   {
     "kind": "function",
@@ -499,7 +526,7 @@
     "name": "Loader",
     "qualname": "Loader",
     "path": "src/pyslice/io/loader.py",
-    "source_lineno": 92,
+    "source_lineno": 141,
     "signature": "class Loader",
     "doc": "Load a file or ASE object into the internal ``Trajectory`` representation."
   },
@@ -594,6 +621,24 @@
     "doc": "Find an integer in-plane supercell matrix that orthogonalizes a cell."
   },
   {
+    "kind": "function",
+    "name": "orthogonalize_trajectory",
+    "qualname": "orthogonalize_trajectory",
+    "path": "src/pyslice/io/build.py",
+    "source_lineno": 436,
+    "signature": "orthogonalize_trajectory(trajectory)",
+    "doc": "Return an axis-aligned periodic copy of a trajectory for multislice."
+  },
+  {
+    "kind": "function",
+    "name": "pipeline_node",
+    "qualname": "pipeline_node",
+    "path": "src/pyslice/data/seashell.py",
+    "source_lineno": 225,
+    "signature": "pipeline_node(callable, **options)",
+    "doc": "Wrap a PySlice function as a sea-eco :class:`PipelineNode`."
+  },
+  {
     "kind": "class",
     "name": "PlanSimulationInput",
     "qualname": "PlanSimulationInput",
@@ -679,7 +724,7 @@
     "name": "register_resolver",
     "qualname": "register_resolver",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 225,
+    "source_lineno": 261,
     "signature": "register_resolver(type_name, resolver)",
     "doc": "Register how one PySlice type resolves to a sea-eco container."
   },
@@ -691,6 +736,15 @@
     "source_lineno": 720,
     "signature": "class RenderSignalInput",
     "doc": "Input for rendering a result handle with sea-eco plotting."
+  },
+  {
+    "kind": "function",
+    "name": "require_known_elements",
+    "qualname": "require_known_elements",
+    "path": "src/pyslice/data/atomic_structure.py",
+    "source_lineno": 236,
+    "signature": "require_known_elements(atom_types)",
+    "doc": "Refuse element symbols PySlice has no scattering potential for."
   },
   {
     "kind": "function",
@@ -706,7 +760,7 @@
     "name": "resolve",
     "qualname": "resolve",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 255,
+    "source_lineno": 291,
     "signature": "resolve(obj, **kwargs)",
     "doc": "Return ``obj`` as a sea-eco container, resolving implicitly."
   },
@@ -877,7 +931,7 @@
     "name": "signal_defaults",
     "qualname": "signal_defaults",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 315,
+    "source_lineno": 351,
     "signature": "signal_defaults()",
     "doc": "Return the attribute defaults ``Signal.__init__`` would establish."
   },
@@ -898,6 +952,15 @@
     "source_lineno": 1682,
     "signature": "class SignalSet",
     "doc": ""
+  },
+  {
+    "kind": "function",
+    "name": "simulate_stem_haadf",
+    "qualname": "simulate_stem_haadf",
+    "path": "src/pyslice/nodes.py",
+    "source_lineno": 25,
+    "signature": "simulate_stem_haadf(structure, voltage_eV, aperture_mrad, defocus_angstrom, slice_thickness_angstrom, sampling_angstrom, scan_pixels, adf_inner_mrad, adf_outer_mrad)",
+    "doc": "Simulate a STEM HAADF image of an atomic structure by multislice."
   },
   {
     "kind": "class",

@@ -20,8 +20,8 @@ constraints, atom IDs, per-frame timestamps, per-frame cells, or PBC flags.
 Keep the source ASE/OVITO object or file as the archival record.
 
 ASE velocities are converted from ASE's internal time units to Å/ps on import,
-and converted back by `Trajectory.to_ase()` and `trajectory_to_ase()`. OVITO
-values are read unchanged: supply velocities in Å/ps (for example, LAMMPS
+and converted back by `Trajectory.to_ase()` and `trajectory_to_ase()`. LAMMPS,
+XYZ `velo` and OVITO values are read unchanged: supply velocities in Å/ps (for example, LAMMPS
 `units metal`), or convert the source before loading. Choosing `timestep` sets
 saved-frame spacing; it does not rescale source velocities. Previously loaded
 in-memory trajectories with raw ASE velocities must be reloaded from ASE before
@@ -32,10 +32,22 @@ exporting physically calibrated velocities.
 | Input | Route | Required attention |
 |---|---|---|
 | CIF | ASE | inspect non-orthogonal cells before multislice |
-| LAMMPS dump | OVITO | supply complete `atom_mapping`; confirm LAMMPS length units and saved-frame spacing |
-| XYZ | OVITO | plain XYZ may lack a physical periodic cell |
+| LAMMPS text dump | ASE | supply complete `atom_mapping`; confirm LAMMPS length units and saved-frame spacing |
+| LAMMPS data file | ASE | supply `atom_mapping`, or a `Masses` section; pass `ovitokwargs={"atom_style": ...}` when the file does not name its style |
+| XYZ with element symbols | ASE | plain XYZ may lack a physical periodic cell; its atoms' bounding box is used |
+| ASE `.traj`, VASP POSCAR/XDATCAR | ASE | fixed cell required |
+| anything else OVITO reads (GSD, binary LAMMPS dumps, CFG, PDB, ...) | OVITO add-on | `pip install "pyslice[ovito]"` |
+| XYZ with type numbers instead of symbols | OVITO add-on | supply `atom_mapping` |
 | ASE `Atoms` | direct | one frame; cell required for multislice |
 | iterable of ASE `Atoms` | direct | fixed atom identity/order and fixed cell required |
+
+Atoms of a LAMMPS dump are sorted by id. Positions are given relative to the
+cell origin, and jumps across periodic boundaries are removed: with the dump's
+image flags (`ix iy iz`) when it has them, otherwise by assuming that no atom
+moves more than half a cell between saved frames.
+
+OVITO is optional because it brings Qt with it. To read any file with OVITO
+instead of ASE, install the add-on and pass `ovitokwargs`, even an empty `{}`.
 
 For an ASE trajectory, the least ambiguous pattern is:
 

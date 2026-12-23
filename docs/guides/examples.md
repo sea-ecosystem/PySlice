@@ -26,8 +26,7 @@ python examples/tem_diffraction.py
 
 **Environment:** all of these need the core install. `molecular_dynamics.py`,
 `tacaw_*.py`, and the showcase scripts need `[md]` (and realistically a GPU
-plus downloaded ML-potential weights); `loading_trajectories.py` needs OVITO
-for its non-CIF paths.
+plus downloaded ML-potential weights).
 
 **Justified omission:** there is no executable notebook section yet, so this
 page indexes the scripts instead of duplicating them. Converting the TACAW

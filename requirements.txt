@@ -19,7 +19,7 @@ tqdm>=4.62.0
 abtem>=1.0.6
 ase>=3.26.0
 
-# LAMMPS trajectory loading
+# Optional: file formats ASE does not read (GSD, binary LAMMPS dumps, ...)
 ovito>=3.8.0
 
 # Data and typing

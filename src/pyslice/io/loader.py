@@ -2,6 +2,8 @@
 import numpy as np
 from pathlib import Path
 import hashlib
+import importlib.util
+import io
 import json
 import logging
 import os
@@ -19,6 +21,14 @@ from ..multislice.potentials import get_z_from_element
 from ..backend import source_files_version
 
 logger = logging.getLogger(__name__)
+
+# Formats ASE reads for PySlice, by ASE's own format names. Everything else
+# (and any file loaded with explicit ``ovitokwargs``) goes to the OVITO add-on.
+_ASE_FORMATS = frozenset({
+    "lammps-dump-text", "lammps-data", "extxyz", "traj", "vasp", "vasp-xdatcar"})
+
+_OVITO_HINT = (
+    'install the add-on with: pip install "pyslice[ovito]"')
 
 
 def _array_digest(array: np.ndarray) -> str:
@@ -53,6 +63,45 @@ def _ovito_cell_to_row_convention(matrix):
     origin = (cell_np[:3, 3].copy() if cell_np.shape[1] > 3
               else np.zeros(3, dtype=np.float32))
     return h_matrix, origin
+
+
+def _unwrap_positions(positions, cell, periodic):
+    """Remove periodic-boundary jumps between consecutive frames.
+
+    Each atom is moved by whole lattice vectors so that no fractional
+    coordinate changes by more than half a cell from one frame to the next.
+    The first frame is left as it is.
+
+    Parameters
+    ----------
+    positions : numpy.ndarray
+        Cartesian positions in Angstrom, shape ``(frame, atom, 3)``.
+    cell : numpy.ndarray
+        Lattice vectors as rows, shape ``(3, 3)``.
+    periodic : Sequence of bool
+        Which lattice directions are periodic; the others are never shifted.
+
+    Returns
+    -------
+    numpy.ndarray
+        Unwrapped positions, same shape and dtype as ``positions``.
+
+    Notes
+    -----
+    This is the rule OVITO's ``UnwrapTrajectoriesModifier`` applies to files
+    without image flags. An atom that really moves more than half a cell
+    between two saved frames cannot be told apart from a jump.
+    """
+    if len(positions) < 2 or not np.any(periodic):
+        return positions
+    unwrapped = positions.copy()
+    inverse = np.linalg.inv(np.asarray(cell, dtype=np.float64))
+    images = np.zeros(positions.shape[1:])
+    for i in range(1, len(positions)):
+        step = (positions[i].astype(np.float64) - positions[i - 1]) @ inverse
+        images -= np.where(periodic, np.round(step), 0)
+        unwrapped[i] = positions[i] + images @ cell
+    return unwrapped
 
 
 def _parse_index(index):
@@ -92,14 +141,17 @@ def _parse_index(index):
 class Loader:
     """Load a file or ASE object into the internal ``Trajectory`` representation.
 
-    Supported paths include LAMMPS-style files handled by OVITO and CIF/ASE
-    inputs handled through ASE. Loaded arrays are cached next to the source
+    ASE reads CIF, LAMMPS text dumps and data files, XYZ, ASE trajectories and
+    VASP POSCAR/XDATCAR. Other formats, and any file loaded with explicit
+    ``ovitokwargs``, need the optional OVITO add-on (``pyslice[ovito]``).
+    Loaded arrays are cached next to the source
     file as ``*.npy`` files with a source/parser manifest. Variable-cell or
     identity-changing trajectories are rejected because ``Trajectory`` stores
     one fixed cell and atom ordering.
 
     Velocities are stored in Angstroms per picosecond. ASE values are converted
-    automatically; OVITO sources must already use these units.
+    automatically; values in LAMMPS files, XYZ ``velo`` columns and OVITO
+    sources are read unchanged, so they must already use these units.
     """
 
     # The cache stores parser output, so parser changes must invalidate old
@@ -127,7 +179,10 @@ class Loader:
                 - Element names (str): {1: "C", 2: "O"} for carbon and oxygen
             atomic_numbers: Deprecated; use atom_mapping instead.
             element_names: Deprecated; use atom_mapping instead.
-            ovitokwargs: Additional keyword arguments forwarded to OVITO import.
+            ovitokwargs: Read the file with OVITO (needs ``pyslice[ovito]``) and
+                forward these keyword arguments to its import; ``{}`` selects
+                OVITO with no options. The one exception is a LAMMPS data file
+                with only ``atom_style``, which ASE reads.
             atoms: ASE Atoms object or trajectory. If provided, file loading is skipped.
             index: Which frames/images to load, ASE-like. Default ":" loads all.
                 Accepts an int, a slice, or a string: ":", ":3", "-3:", "::2",
@@ -149,6 +204,7 @@ class Loader:
         self.timestep = timestep if timestep is not None else 1.0
 
         self.ovitokwargs = ovitokwargs if ovitokwargs is not None else {}
+        self._ovito_requested = ovitokwargs is not None
 
         legacy_mapping = {}
         for name, mapping in (
@@ -287,6 +343,7 @@ class Loader:
             "source_sha256": digest.hexdigest(),
             "atom_mapping": mapping,
             "ovito_options": ovito_options,
+            "ovito_requested": self._ovito_requested,
         }
 
     def _load_from_cache(self) -> Optional[Trajectory]:
@@ -378,11 +435,12 @@ class Loader:
         # as a view below, so different selections share one cache).
         trajectory = self._load_from_cache()
         if trajectory is None:
-            # Load via OVITO or ASE
-            # CIF files use ASE because OVITO's CIF parser is limited (e.g., fails on multi-block CIF files)
             if self.filepath.suffix in [".cif"]:
                 logger.info(f"Loading {self.filepath.name} via ASE")
                 trajectory = self._load_via_ase()
+            elif (ase_format := self._detect_ase_format()) is not None:
+                logger.info(f"Loading {self.filepath.name} via ASE ({ase_format})")
+                trajectory = self._load_frames_via_ase(ase_format)
             else:
                 logger.info(f"Loading {self.filepath.name} via OVITO")
                 trajectory = self._load_via_ovito()
@@ -425,7 +483,14 @@ class Loader:
             raise ValueError(f"No position data in frame {frame_num}")
 
     def _load_via_ovito(self) -> Trajectory:
-        """Load trajectory via OVITO."""
+        """Load trajectory via the optional OVITO add-on."""
+        if importlib.util.find_spec("ovito") is None:
+            raise ImportError(
+                f"{self.filepath.name} needs OVITO, which is not installed. ASE "
+                "reads LAMMPS text dumps and data files, XYZ with element "
+                "symbols, CIF, ASE trajectories and VASP POSCAR/XDATCAR; for "
+                f"other files or ovitokwargs, {_OVITO_HINT}. If ASE can read "
+                "this format, Loader(atoms=ase.io.read(path, index=':')) also works.")
         if sys.platform == "win32" and os.environ.get("PYSLICE_OVITO_IN_PROCESS") != "1":
             return self._load_via_ovito_subprocess()
         return self._load_via_ovito_direct()
@@ -596,7 +661,7 @@ np.savez(
             from ovito.io import import_file
             from ovito.modifiers import UnwrapTrajectoriesModifier
         except ImportError as exc:
-            raise ImportError("OVITO is not available. Please install ovito package.") from exc
+            raise ImportError(f"OVITO is not available; {_OVITO_HINT}.") from exc
 
         # Import file
         try:
@@ -703,6 +768,270 @@ np.savez(
             velocities=velocities,
             box_matrix=h_matrix,
             timestep=self.timestep
+        )
+
+    def _read_head(self, n_lines: int = 40) -> list:
+        """Return the file's first text lines, decompressing if needed.
+
+        Parameters
+        ----------
+        n_lines : int, optional
+            Largest number of lines to return.
+
+        Returns
+        -------
+        list of str
+            Lines without line endings; undecodable bytes are replaced.
+        """
+        from ase.io.formats import open_with_compression
+        with open_with_compression(str(self.filepath), "rb") as stream:
+            return [line.decode(errors="replace").rstrip()
+                    for _, line in zip(range(n_lines), stream)]
+
+    def _detect_ase_format(self) -> Optional[str]:
+        """Name the ASE format to read this file with, or None for OVITO.
+
+        Returns
+        -------
+        str or None
+            One of ``_ASE_FORMATS``. None when OVITO was asked for through
+            ``ovitokwargs``, when the format is not one of these, or for an XYZ
+            file that labels atoms with type numbers instead of symbols.
+
+        Notes
+        -----
+        LAMMPS data files have no fixed suffix, so they are recognised by their
+        ``<n> atoms`` and ``xlo xhi`` header lines.
+        """
+        from ase.io.formats import UnknownFileTypeError, filetype
+
+        head = self._read_head()
+        if (any(re.match(r"\s*\d+\s+atoms\b", line) for line in head)
+                and any(re.search(r"\bxlo\s+xhi\b", line) for line in head)):
+            only_style = set(self.ovitokwargs) == {"atom_style"}
+            return "lammps-data" if only_style or not self._ovito_requested else None
+        if self._ovito_requested:
+            return None
+        try:
+            name = filetype(str(self.filepath))
+        except UnknownFileTypeError:
+            return None
+        if name == "extxyz" and len(head) > 2 and head[2].split()[:1] and \
+                head[2].split()[0].isdigit():
+            return None
+        return name if name in _ASE_FORMATS else None
+
+    def _iterate_lammps_dump(self):
+        """Yield a LAMMPS text dump's frames with cell-relative positions.
+
+        Yields
+        ------
+        atoms : ase.Atoms
+            Atoms sorted by LAMMPS id, with the cell origin subtracted and any
+            image flags (``ix iy iz``) applied.
+        type_names : dict or None
+            Element symbol of each type, when the dump has an ``element``
+            column; otherwise None.
+        flagged : bool
+            Whether image flags were present, so positions are already unwrapped.
+
+        Notes
+        -----
+        ASE drops the image-flag columns but keeps integer custom columns
+        (``i_*``), so the flag columns are renamed before ASE parses the text.
+        """
+        from ase.io import iread
+        from ase.io.formats import open_with_compression
+
+        header = next((line for line in self._read_head()
+                       if line.startswith("ITEM: ATOMS")), "")
+        columns = header.split()[2:]
+        flagged = {"ix", "iy", "iz"} <= set(columns)
+        # ASE uses the first of these it finds; scaled ones are already
+        # relative to the cell origin.
+        scaled = next((c for c in ("x", "xs", "xu", "xsu") if c in columns),
+                      "x") in ("xs", "xsu")
+        source = str(self.filepath)
+        if flagged:
+            with open_with_compression(source, "rt") as stream:
+                text = re.sub(
+                    r"^ITEM: ATOMS.*$",
+                    lambda m: re.sub(r"\bi([xyz])\b", r"i_i\1", m.group()),
+                    stream.read(), flags=re.MULTILINE)
+            source = io.StringIO(text)
+        for atoms in iread(source, index=":", format="lammps-dump-text"):
+            if not scaled:
+                atoms.positions -= atoms.get_celldisp().ravel()
+            if flagged:
+                flags = np.column_stack([atoms.arrays[f"i_i{a}"] for a in "xyz"])
+                atoms.positions += flags @ atoms.cell.array
+            names = None
+            if "element" in columns and atoms.has("type"):
+                names = dict(zip(atoms.arrays["type"].tolist(),
+                                 atoms.get_chemical_symbols()))
+            elif "element" in columns:
+                names = {}
+            yield atoms, names, flagged
+
+    def _iterate_lammps_data(self):
+        """Yield a LAMMPS data file's one frame with cell-relative positions.
+
+        Yields
+        ------
+        tuple
+            As in :meth:`_iterate_lammps_dump`. A type is named after the
+            element whose standard mass is within 0.1 u of its ``Masses`` entry.
+        """
+        from ase.data import atomic_masses
+        from ase.io import read
+
+        atoms = read(str(self.filepath), format="lammps-data",
+                     atom_style=self.ovitokwargs.get("atom_style"))
+        origin = atoms.get_celldisp().ravel()
+        for line in self._read_head():  # ASE drops an orthogonal box's origin
+            bounds = re.match(r"\s*(\S+)\s+\S+\s+([xyz])lo\s+\2hi", line)
+            if bounds:
+                origin["xyz".index(bounds.group(2))] = float(bounds.group(1))
+        atoms.positions -= origin
+        names = {}
+        if atoms.has("masses"):
+            matches = np.abs(atomic_masses[atoms.numbers] - atoms.get_masses()) < 0.1
+            names = {int(t): symbol for t, symbol, match in zip(
+                atoms.arrays["type"], atoms.get_chemical_symbols(), matches) if match}
+        yield atoms, names, True
+
+    def _iterate_ase_frames(self, ase_format: str):
+        """Yield XYZ, ASE trajectory or VASP frames with cell-relative positions.
+
+        Parameters
+        ----------
+        ase_format : str
+            ASE format name.
+
+        Yields
+        ------
+        tuple
+            As in :meth:`_iterate_lammps_dump`; ``type_names`` is None.
+
+        Raises
+        ------
+        ValueError
+            If a file other than XYZ defines no cell.
+
+        Notes
+        -----
+        An XYZ frame without a ``Lattice`` gets its atoms' bounding box as cell.
+        """
+        from ase.io import iread
+
+        for atoms in iread(str(self.filepath), index=":", format=ase_format):
+            if atoms.cell.rank == 3:
+                atoms.positions -= np.asarray(atoms.info.get("Origin", np.zeros(3)))
+            elif ase_format == "extxyz":
+                low = atoms.positions.min(axis=0)
+                atoms.set_cell(np.diag(atoms.positions.max(axis=0) - low))
+                atoms.positions -= low
+                atoms.pbc = False
+            else:
+                raise ValueError(f"No cell data in {self.filepath.name}")
+            yield atoms, None, False
+
+    def _load_frames_via_ase(self, ase_format: str) -> Trajectory:
+        """Read every frame of a structure or trajectory file with ASE.
+
+        Positions are given relative to the cell origin and are unwrapped
+        across periodic boundaries.
+
+        Parameters
+        ----------
+        ase_format : str
+            One of ``_ASE_FORMATS``, from :meth:`_detect_ase_format`.
+
+        Returns
+        -------
+        Trajectory
+            All frames, with velocities in Angstrom per picosecond.
+
+        Raises
+        ------
+        RuntimeError
+            If ASE cannot parse the file.
+        ValueError
+            If the file holds no frames, if the cell, atom count or atom types
+            change between frames, or if elements cannot be identified.
+        """
+        if ase_format == "lammps-dump-text":
+            frames = self._iterate_lammps_dump()
+        elif ase_format == "lammps-data":
+            frames = self._iterate_lammps_data()
+        else:
+            frames = self._iterate_ase_frames(ase_format)
+
+        positions, velocities = [], []
+        first = None
+        while True:
+            try:
+                frame = next(frames, None)
+            except Exception as exc:
+                raise RuntimeError(
+                    f"ASE could not read frame {len(positions)} of "
+                    f"{self.filepath.name}: {exc}. To try OVITO instead, pass "
+                    f"ovitokwargs={{}}; {_OVITO_HINT}.") from exc
+            if frame is None:
+                break
+            atoms, names, flagged = frame
+            identity = atoms.arrays.get("type", atoms.numbers)
+            if first is None:
+                first = (atoms, names, flagged, identity)
+            elif len(atoms) != len(first[0]):
+                raise ValueError(
+                    f"Frame {len(positions)} changes atom count; PySlice "
+                    "requires fixed atom identity and ordering.")
+            elif not np.array_equal(identity, first[3]):
+                raise ValueError(
+                    f"Frame {len(positions)} changes atom identity or ordering.")
+            elif not np.allclose(atoms.cell.array, first[0].cell.array):
+                raise ValueError(
+                    "Variable-cell trajectories are not supported because "
+                    "PySlice Trajectory stores one fixed box_matrix.")
+            positions.append(atoms.positions.astype(np.float32))
+            if "velo" in atoms.arrays:  # extended XYZ, read unchanged
+                velocity = atoms.arrays["velo"]
+            elif atoms.has("momenta"):
+                velocity = atoms.get_velocities() * (1000 * ase_units.fs)
+            else:
+                velocity = np.zeros((len(atoms), 3))
+            velocities.append(velocity.astype(np.float32))
+        if first is None:
+            raise ValueError(f"No frames found in {self.filepath.name}")
+
+        atoms, names, flagged, _ = first
+        cell = atoms.cell.array.astype(np.float32)
+        positions = np.stack(positions)
+        if not flagged:
+            positions = _unwrap_positions(positions, cell, atoms.pbc)
+
+        if atoms.has("type"):
+            atom_types = self._resolve_ovito_types(atoms.arrays["type"], names)
+        elif ase_format.startswith("lammps") and names is None:
+            raise ValueError(
+                f"{self.filepath.name} has neither a type nor an element column.")
+        elif self.atomic_numbers is not None:
+            # Files that name elements number their types in order of appearance.
+            _, start, inverse = np.unique(
+                atoms.numbers, return_index=True, return_inverse=True)
+            order = np.argsort(np.argsort(start)) + 1
+            atom_types = self._resolve_ovito_types(order[inverse], None)
+        else:
+            atom_types = np.asarray(atoms.get_chemical_symbols())
+
+        logger.info(f"Loaded {len(positions)} frames with {len(atoms)} atoms")
+        return Trajectory(
+            atom_types=atom_types,
+            positions=positions,
+            velocities=np.stack(velocities),
+            box_matrix=cell,
+            timestep=self.timestep,
         )
 
     def _load_via_ase(self) -> Trajectory:

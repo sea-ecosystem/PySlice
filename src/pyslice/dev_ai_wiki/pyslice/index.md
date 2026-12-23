@@ -23,7 +23,7 @@ Loader -> Trajectory -> (optional MD: ORBMDCalculator / FAIRChemMDCalculator)
 
 | Module | Responsibility |
 | --- | --- |
-| `io/loader.py` | `Loader`: CIF (ASE), XYZ / LAMMPS / traj (OVITO), in-memory ASE `Atoms` |
+| `io/loader.py` | `Loader`: CIF / XYZ / LAMMPS / traj / VASP (ASE), other formats (optional OVITO), in-memory ASE `Atoms` |
 | `io/build.py` | `build_slab`: exactly periodic zone-axis slabs; atom-symbol normalization |
 | `io/databases.py` | Structure search and CIF retrieval through sea-eco's database clients |
 | `multislice/trajectory.py` | `Trajectory` and its transforms (tile, rotate, tilt, slice, frozen phonons) |

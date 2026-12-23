@@ -16,8 +16,8 @@ Review checklist (in priority order):
    integration) vs ps (Trajectory frames); THz vs meV. Any conversion
    without an explicit factor comment is suspect. `tilt_positions` takes
    radians; MCP/skill surfaces expose degrees — check the boundary.
-2. **The atom_types str/int gotcha.** ASE/CIF path gives element symbols;
-   OVITO path gives ints; `to_ase()` assumes strings. Any new code touching
+2. **The atom_types str/int gotcha.** Files that name elements give symbols;
+   `atom_mapping` gives ints; `to_ase()` assumes strings. Any new code touching
    `atom_types` must handle both or normalize first.
 3. **Serialization stability.** `.sea` files are the ecosystem exchange
    format: `_sea_config` changes, renamed attributes, or Dimensions/Metadata

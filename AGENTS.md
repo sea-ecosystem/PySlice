@@ -19,16 +19,18 @@ LOG → write a TODO note with a meaningful kebab-case branch name →
 ## Install
 
 ```bash
-pip install -e .                 # core: ase, numpy, scipy, matplotlib, tqdm, h5py, ovito
+pip install -e .                 # core: ase, numpy, scipy, matplotlib, tqdm, h5py
 pip install -e ".[fast]"         # + torch GPU acceleration
 pip install -e ".[md]"           # + orb-models ML potentials (pins Python 3.12)
 pip install -e ".[mcp]"          # + MCP server deps (mcp, pydantic)
 pip install -e ".[sea]"          # + sea-eco for .to_sea() export
+pip install -e ".[ovito]"        # + OVITO reader for formats ASE does not cover (brings Qt)
 ```
 
-Note: **OVITO is not on normal PyPI** (`--find-links https://www.ovito.org/pip/`);
-it is only needed for the XYZ/LAMMPS/ASE-traj loading path — CIF loading and
-everything downstream work without it. `requires-python >= 3.12` (driven by
+Note: **OVITO is an optional add-on** because it cannot import without Qt
+(PySide6). ASE reads CIF, LAMMPS text dumps and data files, XYZ with element
+symbols, ASE trajectories and VASP POSCAR/XDATCAR. OVITO is needed for other
+formats, XYZ files labelled with type numbers, and explicit `ovitokwargs`. `requires-python >= 3.12` (driven by
 the MD stack).
 
 ## Pipeline (mental model)
@@ -41,8 +43,8 @@ Loader → Trajectory → (optional MD: ORBMDCalculator/FAIRChemMDCalculator)
 
 ## Repo map
 
-- `src/pyslice/io/loader.py` — `Loader`: CIF (via ASE), XYZ/LAMMPS/traj (via
-  OVITO), in-memory ASE `Atoms`; caches `.npy` siblings next to sources.
+- `src/pyslice/io/loader.py` — `Loader`: CIF, XYZ, LAMMPS, ASE traj and VASP
+  (via ASE), other formats (via the optional OVITO), in-memory ASE `Atoms`; caches `.npy` siblings next to sources.
 - `src/pyslice/io/databases.py` — structure search → CIF retrieval
   (Materials Project, COD, OPTIMADE providers) through sea-eco's
   `pySEA.sea_eco.databases`, reached only via `seashell.sea_databases()`;
@@ -113,7 +115,7 @@ subagents are the workers. The parameter physics lives ONCE, in
   integration timestep, THz for TACAW frequencies, 1/Å for k-axes.
 - **`aperture=0` = parallel beam (TEM); `>0` = convergent STEM probe.**
 - **Atom identities:** symbol strings and atomic numbers are supported by
-  `to_ase(frame=...)` and `Potential._resolve_z`. OVITO particle-type IDs
+  `to_ase(frame=...)` and `Potential._resolve_z`. LAMMPS particle-type IDs
   are never assumed to be atomic numbers: resolve embedded element names
   or provide an exact `atom_mapping`.
 - **MD/TACAW contracts:** NPT is equilibration-only and needs a positive
@@ -288,6 +290,7 @@ with `pysea-refresh-wiki`, which finds the slice by its `meta.json`.
 - `src/pyslice/multislice/potentials.py`
 - `src/pyslice/multislice/sed.py` — Spectral Energy Density: phonon dispersions.
 - `src/pyslice/multislice/trajectory.py` — Core trajectory data structure for molecular dynamics data.
+- `src/pyslice/nodes.py` — PySlice's sea-eco pipeline nodes: a simulation as an ordinary pipeline step.
 - `src/pyslice/postprocessing/haadf_data.py` — HAADF (High Angle Annular Dark Field) data structure.
 - `src/pyslice/postprocessing/tacaw_data.py` — Core data structure for TACAW EELS calculations.
 - `src/pyslice/postprocessing/testtools.py` — Small regression-test utilities used by numbered example scripts.

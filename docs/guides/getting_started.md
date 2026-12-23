@@ -8,7 +8,7 @@ trajectories.
 ## Install
 
 ```bash
-pip install -e .                 # core: ase, numpy, scipy, matplotlib, tqdm, h5py, ovito
+pip install -e .                 # core: ase, numpy, scipy, matplotlib, tqdm, h5py
 pip install -e ".[fast]"         # + torch, for GPU acceleration
 pip install -e ".[sea]"          # + sea-eco, so results are calibrated SEA objects
 pip install -e ".[md]"           # + ORB machine-learned potentials (pins Python 3.12)
@@ -24,10 +24,10 @@ python -c "from pyslice.data.seashell import sea_available; print('SEA objects:'
 
 Two install notes that cause most first-run problems:
 
-- **OVITO is not on ordinary PyPI.** Install it with
-  `--find-links https://www.ovito.org/pip/`. It is needed *only* for the
-  XYZ / LAMMPS-dump / ASE-trajectory loading path; CIF loading and everything
-  downstream work without it.
+- **OVITO is optional.** ASE reads CIF, LAMMPS dumps and data files, XYZ, ASE
+  trajectories and VASP POSCAR/XDATCAR. Only
+  [a few other files](../user-guide/loading-trajectories.md) need
+  `pip install -e ".[ovito]"`, which also installs Qt (about 0.5 GB).
 - **`requires-python >= 3.12`**, driven by the MD stack.
 
 Install `[sea]` unless you have a reason not to: without it PySlice still

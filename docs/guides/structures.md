@@ -10,14 +10,15 @@ oriented, thick, periodic sample you actually want to propagate.
 from pyslice.io.loader import Loader
 
 trajectory = Loader(filename="structure.cif").load()                 # via ASE
-trajectory = Loader(filename="dump.lammpstrj",                       # via OVITO
+trajectory = Loader(filename="dump.lammpstrj",                       # via ASE too
                     atom_mapping={1: "B", 2: "N"},
                     timestep=0.01).load()                            # ps between frames
 ```
 
-**The `atom_types` gotcha:** the ASE/CIF path gives element-symbol strings, the
-OVITO path gives integer type ids. Always pass `atom_mapping` for LAMMPS files
-— otherwise downstream code sees bare integers where it expects symbols.
+**The `atom_types` gotcha:** files that name their elements give
+element-symbol strings; `atom_mapping` gives atomic numbers. LAMMPS dumps
+usually hold only type numbers, so always pass `atom_mapping` for them;
+loading stops with an error otherwise.
 Loaded arrays are cached as `.npy` siblings of the source file.
 
 ## From a database
