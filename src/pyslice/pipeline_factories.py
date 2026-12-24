@@ -56,7 +56,7 @@ _BEAM_PARAMETERS: Dict[str, Any] = {
 #: The detector, shared by the running preview and the final image.
 _DETECTOR_PARAMETERS: Dict[str, Any] = {"adf_inner_mrad": 60.0, "adf_outer_mrad": 150.0}
 
-#: More annular detectors on the same waves, off by default: bright field, then annular bright field.
+#: More annular detectors on the same waves: bright field, on like the ADF, then annular bright field.
 _MORE_ANNULAR_DETECTORS: Dict[str, Any] = {
     "adf_2_inner_mrad": 0.0, "adf_2_outer_mrad": 15.0, "adf_3_inner_mrad": 15.0, "adf_3_outer_mrad": 30.0,
 }
@@ -298,7 +298,7 @@ def _full_calculation() -> Any:
                        parameters={"inner_mrad": "adf_inner_mrad", "outer_mrad": "adf_outer_mrad"})]
     detectors += [
         _step("annular_dark_field", alias=f"annular_dark_field_{number}", output=True,
-              switch={"variable": f"adf_{number}", "default": False},
+              switch={"variable": f"adf_{number}", "default": number == 2},
               parameters={f"{side}_mrad": f"adf_{number}_{side}_mrad" for side in ("inner", "outer")})
         for number in (2, 3)
     ]
@@ -312,7 +312,7 @@ def _full_calculation() -> Any:
     lacbed = _step("diffraction_pattern", alias="lacbed_pattern", output=True)
     midgley = _step("diffraction_pattern", alias="midgley_pattern", output=True)
     parts = [
-        _part("LACBED", "The pattern of the direct beam alone, wider than the Bragg angle.", "lacbed",
+        _part("LACBED", "The pattern of one beam alone, wider than the Bragg angle.", "lacbed",
               [_step("select_in_crossover_plane"), lacbed], kept=(lacbed,)),
         _part("Midgley", "Diffraction read in the plane where the raised probe comes to its focus.", "midgley",
               [_step("read_angles_in_crossover_plane", alias="midgley_plane"), midgley], kept=(midgley,)),
@@ -337,7 +337,7 @@ def multislice() -> Any:
                   -> calculation: full | Fast-STEM
 
         full: propagate_multislice -> annular_dark_field   [adf=true]
-                                   -> annular_dark_field_2 [adf_2=false]
+                                   -> annular_dark_field_2 [adf_2=true]
                                    -> annular_dark_field_3 [adf_3=false]
                                    -> diffraction_4dstem   [diffraction_4dstem=false]
                                    -> tem_image            [tem_image=false]

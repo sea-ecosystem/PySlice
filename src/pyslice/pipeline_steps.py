@@ -1481,8 +1481,9 @@ def _measured_signal(
 def annular_dark_field(exit_waves: Any, inner_mrad: float = 60.0, outer_mrad: float = 150.0) -> Any:
     """Sum the exit waves' intensity over an annular detector: an ADF image.
 
-    The angles decide the kind: high ones give HAADF, an inner angle inside
-    the bright disc gives ABF, and 0 gives bright field.
+    The angles decide the kind: an inner angle of 0 gives bright field
+    (BF), an annulus inside the convergence angle annular bright field (ABF),
+    and any other annular dark field (ADF); high angles give HAADF.
 
     Parameters
     ----------
@@ -1494,8 +1495,8 @@ def annular_dark_field(exit_waves: Any, inner_mrad: float = 60.0, outer_mrad: fl
     Returns
     -------
     Signal
-        Image named ``adf`` over the scan (x, y in Å), averaged over the
-        frames.
+        Image over the scan (x, y in Å), averaged over the frames, named
+        by its kind and angles, such as ``ADF 60 to 150 mrad``.
 
     Raises
     ------
@@ -1516,9 +1517,11 @@ def annular_dark_field(exit_waves: Any, inner_mrad: float = 60.0, outer_mrad: fl
 
     waves = _read_exit_waves(exit_waves)
     image = np.real(_to_numpy(HAADFData(waves).calculateADF(float(inner_mrad), float(outer_mrad)))).astype(float)
+    convergence = float(exit_waves.metadata.Simulation.to_dict().get("aperture_mrad") or 0.0)
+    kind = "BF" if inner_mrad == 0 else "ABF" if outer_mrad <= convergence else "ADF"
     return _measured_signal(
-        image, exit_waves, f"ADF {inner_mrad:g} to {outer_mrad:g} mrad",
-        f"ADF image, {inner_mrad:g} to {outer_mrad:g} mrad", "ADF", _scan_axes(waves.probe_xs, waves.probe_ys), 0,
+        image, exit_waves, f"{kind} {inner_mrad:g} to {outer_mrad:g} mrad",
+        f"{kind} image, {inner_mrad:g} to {outer_mrad:g} mrad", "ADF", _scan_axes(waves.probe_xs, waves.probe_ys), 0,
         {"adf_inner_mrad": float(inner_mrad), "adf_outer_mrad": float(outer_mrad)},
     )
 
@@ -1798,12 +1801,14 @@ def _result_name(exit_waves: Any, usual: str, special: str) -> str:
     return f"{plane} {special}" if plane else usual
 
 
-def select_in_crossover_plane(exit_waves: Any, aperture_radius_angstrom: float = 3.0) -> Any:
-    """Pass only the direct beam in the crossover plane, for LACBED.
+def select_in_crossover_plane(
+    exit_waves: Any, aperture_radius_angstrom: float = 3.0, beam_angle_x_mrad: float = 0.0, beam_angle_y_mrad: float = 0.0,
+) -> Any:
+    """Pass one beam only in the crossover plane, for LACBED.
 
     A probe focused below the sample gives every diffracted beam its own focus
-    in the crossover plane. A small aperture there keeps the direct beam alone,
-    so its pattern can be wider than the Bragg angle without discs overlapping.
+    in the crossover plane. A small aperture there keeps one of them, the
+    direct beam or a Bragg beam, so its pattern can be wider than the Bragg angle without discs overlapping.
 
     Parameters
     ----------
@@ -1813,6 +1818,9 @@ def select_in_crossover_plane(exit_waves: Any, aperture_radius_angstrom: float =
     aperture_radius_angstrom : float, optional
         Radius of the aperture in that plane in Å, by default 3. It must be
         smaller than the Bragg angle times the distance to the plane.
+    beam_angle_x_mrad, beam_angle_y_mrad : float, optional
+        Scattering angle of the beam to pass, in mrad: the wavelength over the
+        plane spacing for a Bragg beam. By default 0, the direct beam.
 
     Returns
     -------
@@ -1822,8 +1830,8 @@ def select_in_crossover_plane(exit_waves: Any, aperture_radius_angstrom: float =
     Raises
     ------
     ValueError
-        If the radius is not positive, or the crossover is not below the
-        sample.
+        If the radius is not positive, the crossover is not below the sample,
+        or the selected beam focuses outside the cell.
 
     See Also
     --------
@@ -1832,15 +1840,24 @@ def select_in_crossover_plane(exit_waves: Any, aperture_radius_angstrom: float =
     """
     if aperture_radius_angstrom <= 0:
         raise ValueError("aperture_radius_angstrom must be positive.")
-    data, waves, _ = _in_crossover_plane(exit_waves)
+    data, waves, distance = _in_crossover_plane(exit_waves)
     kxs, kys = np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys))
     xs, ys = (np.fft.fftfreq(len(k), k[1] - k[0]) for k in (kxs, kys))
-    open_area = np.hypot(xs[:, None], ys[None, :]) <= aperture_radius_angstrom
+    x, y = (np.tan(angle * 1e-3) * distance for angle in (beam_angle_x_mrad, beam_angle_y_mrad))
+    if abs(x) > np.abs(xs).max() or abs(y) > np.abs(ys).max():
+        raise ValueError(
+            f"The selected beam focuses {np.hypot(x, y):.0f} Å from the direct beam, outside the cell: "
+            "use a wider cell, a smaller angle or less defocus."
+        )
+    open_area = np.hypot(xs[:, None] - x, ys[None, :] - y) <= aperture_radius_angstrom
     axes = (-2, -1)
     plane = np.fft.ifft2(np.fft.ifftshift(data, axes=axes), axes=axes) * open_area
     return _like_exit_waves(
         np.fft.fftshift(np.fft.fft2(plane, axes=axes), axes=axes), exit_waves, "LACBED", kxs, kys,
-        {"crossover_aperture_angstrom": float(aperture_radius_angstrom)},
+        {
+            "crossover_aperture_angstrom": float(aperture_radius_angstrom),
+            "crossover_beam_mrad": [float(beam_angle_x_mrad), float(beam_angle_y_mrad)],
+        },
     )
 
 

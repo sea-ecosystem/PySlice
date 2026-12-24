@@ -346,41 +346,50 @@ def _techniques() -> Dict[str, Any]:
     dict
         The ``templates`` of the declaration.
     """
-    focused = {"calculation": CALCULATION_FULL, "defocus_angstrom": 0.0, "widen_cell": False}
-    pixels = {f"propagate_multislice.{axis}": 16 for axis in ("scan_pixels", "scan_pixels_y")}
+    propagate = "propagate_multislice"
+    pixels = {f"{propagate}.{axis}": 16 for axis in ("scan_pixels", "scan_pixels_y")}
     one = dict.fromkeys(pixels, 1)
-    scan = {**focused, **pixels, "propagate_multislice.scan_field_of_view_angstrom": 10.0}
-    raised = {
-        "calculation": CALCULATION_FULL, "propagate_multislice.method": "multislice", **one,
-        "propagate_multislice.probe_window_angstrom": 0.0, "widen_cell": True,
+    probe = {
+        "calculation": CALCULATION_FULL, f"{propagate}.method": "multislice", "defocus_angstrom": 0.0, "widen_cell": False,
+        f"{propagate}.probe_window_angstrom": 0.0, f"{propagate}.max_angle_mrad": 0.0,
     }
-    midgley = {**raised, "aperture_mrad": 10.0, "defocus_angstrom": -1000.0, "widen_cell.smallest_width_angstrom": 80.0}
+    scan = {**probe, **pixels, f"{propagate}.scan_field_of_view_angstrom": 10.0}
+    raised = {**probe, **one, "widen_cell": True}
     return {"label": "Technique", "section": "Beam", "choices": [
-        {"label": "ADF imaging", "view": "stem", "help": "An image from the electrons scattered to large angles.",
-         "values": {**scan, "aperture_mrad": 30.0, "adf": True, "adf_inner_mrad": 60.0, "adf_outer_mrad": 150.0}},
-        {"label": "4D-STEM", "view": "stem", "help": "A diffraction pattern at every probe position.",
-         "values": {**scan, "aperture_mrad": 20.0, "diffraction_4dstem": True, "camera_pixels": 64,
-                    "camera_pixel_mrad": 2.0}},
-        {"label": "LACBED", "view": "stem",
-         "help": "Large-angle convergent-beam diffraction: the probe is focused 2000 Å below the entrance surface, where an "
-                 "aperture passes the direct beam only.",
-         "values": {**raised, "aperture_mrad": 20.0, "defocus_angstrom": -2000.0, "widen_cell.smallest_width_angstrom": 100.0,
-                    "lacbed": True, "select_in_crossover_plane.aperture_radius_angstrom": 5.0}},
+        {"label": "Imaging", "view": "stem", "help": "HAADF and bright-field images from one scan.",
+         "values": {**scan, "aperture_mrad": 30.0, "adf": True, "adf_inner_mrad": 60.0, "adf_outer_mrad": 150.0,
+                    "adf_2": True, "adf_2_inner_mrad": 0.0, "adf_2_outer_mrad": 15.0}},
+        {"label": "SCBED", "view": "stem",
+         "help": "Scanning convergent-beam electron diffraction: 4D-STEM with a 30 mrad probe, finer than the atom spacing.",
+         "values": {**scan, "aperture_mrad": 30.0, "diffraction_4dstem": True, "camera_pixels": 64, "camera_pixel_mrad": 2.0}},
+        {"label": "SNBED", "view": "stem",
+         "help": "Scanning nanobeam electron diffraction: 4D-STEM with a 1 mrad probe, about 30 Å wide, so that spots stay "
+                 "apart. The cell is repeated to hold it.",
+         "values": {**scan, **dict.fromkeys(pixels, 4), f"{propagate}.scan_field_of_view_angstrom": 20.0,
+                    f"{propagate}.max_angle_mrad": 48.0, "aperture_mrad": 1.0,
+                    "widen_cell": True, "widen_cell.smallest_width_angstrom": 60.0,
+                    "diffraction_4dstem": True, "camera_pixels": 128, "camera_pixel_mrad": 0.5}},
         {"label": "Midgley", "view": "stem",
-         "help": "The sample sits 1000 Å above the focus, so that angles separate in the focal plane: fine angular "
-                 "resolution, no spatial resolution.",
-         "values": {**midgley, "midgley": True}},
-        {"label": "Midgley vibrational EELS", "view": "stem", "help": "Vibrational EELS against momentum. Needs MD frames.",
-         "values": {**midgley, "atoms": ATOMS_TRAJECTORY, "midgley_eels": True}},
-        {"label": "Vibrational EELS", "view": "stem", "help": "One focused probe on MD frames (TACAW).",
-         "values": {**focused, **one, "aperture_mrad": 30.0, "atoms": ATOMS_TRAJECTORY,
-                    "vibrational_eels": True}},
+         "help": "A 5 mrad probe with the sample 2000 Å above its focus. The focal plane is imaged, where position reads as "
+                 "scattering angle: fine angular resolution, no spatial resolution.",
+         "values": {**raised, "aperture_mrad": 5.0, "defocus_angstrom": -2000.0, "widen_cell.smallest_width_angstrom": 120.0,
+                    "midgley": True}},
+        {"label": "LACBED", "view": "stem",
+         "help": "Large-angle convergent-beam electron diffraction: a 20 mrad probe focused 2000 Å below the entrance "
+                 "surface. An aperture there passes one Bragg beam, and the diffraction plane is imaged.",
+         "values": {**raised, "aperture_mrad": 20.0, "defocus_angstrom": -2000.0, "widen_cell.smallest_width_angstrom": 100.0,
+                    "lacbed": True, "select_in_crossover_plane.aperture_radius_angstrom": 5.0,
+                    "select_in_crossover_plane.beam_angle_x_mrad": 0.0, "select_in_crossover_plane.beam_angle_y_mrad": 0.0}},
+        {"label": "Exit wave", "view": "stem", "help": "The complex wave leaving the sample, for one probe position.",
+         "values": {**probe, **one, "aperture_mrad": 30.0, "exit_wave": True}},
         {"label": "High-resolution image", "view": "tem",
          "help": "An uncorrected lens at 200 kV and Scherzer defocus: atoms are dark in a thin sample.",
          "values": {"voltage_eV": 200_000.0, "widen_cell": False, "tem_image": True, "tem_image.defocus_angstrom": 600.0,
                     "tem_image.spherical_aberration_mm": 1.0, "tem_image.objective_aperture_mrad": 0.0}},
         {"label": "Diffraction", "view": "tem", "help": "The spot pattern of a parallel beam.",
          "values": {"widen_cell": False, "diffraction_pattern": True}},
+        {"label": "Exit wave", "view": "tem", "help": "The complex wave leaving the sample.",
+         "values": {"widen_cell": False, "exit_wave": True}},
         {"label": "Vibrational EELS", "view": "tem", "help": "A parallel beam on MD frames, against momentum (TACAW).",
          "values": {"atoms": ATOMS_TRAJECTORY, "widen_cell": False, "vibrational_eels": True}},
     ]}
@@ -419,7 +428,7 @@ def _detector_sections() -> List[Dict[str, Any]]:
     Returns
     -------
     list[dict]
-        Up to three annular detectors, 4D-STEM, LACBED and the Midgley geometry
+        ADF, bright field and annular bright field, 4D-STEM, LACBED and the Midgley geometry
         for a scanned probe, the image for a parallel beam, and the diffraction
         pattern, the exit wave and vibrational EELS for both.
     """
@@ -427,9 +436,9 @@ def _detector_sections() -> List[Dict[str, Any]]:
     limits = (("inner", "Inner angle"), ("outer", "Outer angle"))
     annular = [{"title": "ADF", "switch": "adf", "help": annulus, "when": [*_SCANNED, *_FULL], "inputs": [
         _setting(f"adf_{side}_mrad", label, "mrad", minimum=0) for side, label in limits]}]
-    annular += [{"title": "ADF", "switch": f"adf_{number}", "help": annulus, "when": [*_SCANNED, *_FULL], "inputs": [
+    annular += [{"title": title, "switch": f"adf_{number}", "help": annulus, "when": [*_SCANNED, *_FULL], "inputs": [
         _setting(f"adf_{number}_{side}_mrad", label, "mrad", minimum=0) for side, label in limits
-    ]} for number in (2, 3)]
+    ]} for number, title in ((2, "BF"), (3, "ABF"))]
     detectors = [
         *annular,
         {"title": "4D-STEM", "switch": "diffraction_4dstem", "help": "A diffraction pattern at every probe position.",
@@ -445,7 +454,10 @@ def _detector_sections() -> List[Dict[str, Any]]:
         {"title": "Diffraction", "switch": "diffraction_pattern", "help": "The electron diffraction pattern.",
          "when": _PARALLEL, **_camera("tem_camera")},
         {"title": "LACBED", "switch": "lacbed", "when": _CROSSOVER,
-         "help": "The pattern of the direct beam alone, for angles wider than the Bragg angle.", "inputs": [
+         "help": "The pattern of one beam alone, for angles wider than the Bragg angle.", "inputs": [
+             *(_setting(f"beam_angle_{axis}_mrad", f"Selected beam, angle in {axis}", "mrad", node="select_in_crossover_plane",
+                        help="0 in x and y is the direct beam; a Bragg beam is at the wavelength over its plane spacing.")
+               for axis in "xy"),
              _setting("aperture_radius_angstrom", "Aperture radius at the crossover", "Å", node="select_in_crossover_plane",
                       minimum=0, help="Smaller than the spacing of the foci there: the Bragg angle times the defocus."),
          ]},

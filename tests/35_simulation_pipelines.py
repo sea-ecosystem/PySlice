@@ -174,14 +174,15 @@ def test_molecular_dynamics_pipeline_runs_after_a_round_trip_and_switches_off(ar
 
 
 @pytest.mark.parametrize(("choices", "names"), [
-    ({}, ["ADF 30 to 45 mrad"]),
-    ({"atoms": "frozen phonons", "adf": False, "exit_wave": True}, ["Exit wave"]),
+    ({}, ["ADF 30 to 45 mrad", "BF 0 to 15 mrad"]),
+    ({"adf_2": False}, ["ADF 30 to 45 mrad"]),
+    ({"atoms": "frozen phonons", "adf": False, "adf_2": False, "exit_wave": True}, ["Exit wave"]),
     ({"atoms": "MD trajectory", "diffraction_4dstem": True, "vibrational_eels": True},
-     ["ADF 30 to 45 mrad", "4D-STEM", "Vibrational EELS", "sum"]),
-    ({"adf_2": True, "adf_3": True}, ["ADF 30 to 45 mrad", "ADF 0 to 15 mrad", "ADF 15 to 30 mrad"]),
+     ["ADF 30 to 45 mrad", "BF 0 to 15 mrad", "4D-STEM", "Vibrational EELS", "sum"]),
+    ({"adf_3": True}, ["ADF 30 to 45 mrad", "BF 0 to 15 mrad", "ABF 15 to 30 mrad"]),
     ({"calculation": "Fast-STEM", "adf": False}, ["simulate_fast_stem"]),
-    ({"atoms": "MD trajectory", "adf": False, "beam": "tem", "vibrational_eels": True}, ["Vibrational EELS", "sum"]),
-    ({"beam": "tem", "adf": False, "tem_image": True, "diffraction_pattern": True}, ["TEM image", "Diffraction"]),
+    ({"atoms": "MD trajectory", "adf": False, "adf_2": False, "beam": "tem", "vibrational_eels": True}, ["Vibrational EELS", "sum"]),
+    ({"beam": "tem", "adf": False, "adf_2": False, "tem_image": True, "diffraction_pattern": True}, ["TEM image", "Diffraction"]),
 ])
 def test_multislice_pipeline_returns_only_what_is_switched_on(trajectory, choices, names):
     choices = dict(choices)
@@ -240,6 +241,23 @@ def test_a_lacbed_aperture_passes_the_direct_beam_only(wide_argon):
     np.testing.assert_allclose(open_aperture.data, whole.data, atol=1e-6 * whole.data.max())
 
 
+def test_a_lacbed_aperture_can_pass_a_bragg_beam():
+    # Thick enough that the Bragg beams outshine the rings around the direct beam's focus.
+    waves = _raised(Loader(atoms=bulk("Ar", "fcc", a=5.0, cubic=True) * (8, 8, 8)).load().sea)
+    bragg = 0.4 * 0.02508 * 1e3
+    direct, diffracted, empty = (
+        steps.diffraction_pattern(steps.select_in_crossover_plane(waves, 2.0, *angles))
+        for angles in ((0.0, 0.0), (bragg, 0.0), (bragg * np.cos(np.pi / 6), bragg / 2))
+    )
+    # The last is a place between the foci, as far from the direct beam as the Bragg beam.
+    assert direct.data.sum() > diffracted.data.sum() > 1.5 * empty.data.sum()
+    # The disc of the Bragg beam is centred on its own scattering vector.
+    kx = np.asarray(diffracted.dimensions[0].values)
+    assert np.sum(diffracted.data * kx[:, None]) / diffracted.data.sum() == pytest.approx(0.4, abs=0.1)
+    with pytest.raises(ValueError, match="outside the cell"):
+        steps.select_in_crossover_plane(waves, 3.0, beam_angle_x_mrad=500.0)
+
+
 def test_a_scan_does_not_move_the_crossover_plane(wide_argon):
     waves = _raised(wide_argon, scan_pixels=2)
     each = np.asarray(steps.annular_dark_field(steps.read_angles_in_crossover_plane(waves), 0.0, 3.0).data)
@@ -273,13 +291,19 @@ def test_a_probe_wider_than_the_cell_is_reported(argon):
 
 def test_every_technique_runs_on_what_its_panel_offers():
     templates = _panels()["multislice"]["templates"]["choices"]
-    assert [(entry["view"], entry["label"]) for entry in templates][:3] == [
-        ("stem", "ADF imaging"), ("stem", "4D-STEM"), ("stem", "LACBED"),
+    assert [(entry["view"], entry["label"]) for entry in templates] == [
+        *(("stem", label) for label in ("Imaging", "SCBED", "SNBED", "Midgley", "LACBED", "Exit wave")),
+        *(("tem", label) for label in ("High-resolution image", "Diffraction", "Exit wave", "Vibrational EELS")),
     ]
+    settings = {
+        f"{item['node']}.{item['keyword']}" if item.get("node") else item["binding"]
+        for section in _panels()["multislice"]["sections"] for item in section["inputs"]
+    }
     switches = {section["switch"]: section for section in _panels()["multislice"]["sections"] if section["group"]}
     for entry in templates:
         on = [name for name, value in entry["values"].items() if name in switches and value is True]
         assert on, entry["label"]
+        assert {name for name in entry["values"] if name not in switches} <= settings | {"atoms", "widen_cell", "calculation"}
         for name in on:
             for condition in switches[name]["when"]:
                 value = entry["view"] if condition["binding"] == "beam" else entry["values"].get(condition["binding"])
@@ -480,7 +504,7 @@ def test_the_multislice_pipeline_measures_with_its_camera(argon):
     pipeline = eco.Pipeline.from_json(pipeline_factories.multislice().to_json())
     pipeline.parameters = {**pipeline.parameters, "camera_pixels": 20, "camera_pixel_mrad": 40.0, "aperture_mrad": 20.0}
     _set(pipeline, "propagate_multislice", scan_pixels=2, scan_pixels_y=1, slice_thickness_angstrom=6.0)
-    result = pipeline.execute({"structure": argon, "adf": False, "diffraction_4dstem": True})
+    result = pipeline.execute({"structure": argon, "adf": False, "adf_2": False, "diffraction_4dstem": True})
     result = result[0] if isinstance(result, (tuple, list)) else result
     assert np.asarray(result.data).shape == (2, 1, 20, 20)
     simulation = result.metadata.Simulation.to_dict()

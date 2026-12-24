@@ -110,7 +110,9 @@ patterns keep the calculated samples.
 0, the default here, it is worked out from the largest angle any switched-on
 detector needs, and is never coarser than 0.05 Å.
 
-All detectors are measured from one propagation. `adf` takes its angles from the
+All detectors are measured from one propagation. `adf` and `adf_2` are on unless
+you switch them off: a dark-field image, and a bright-field image from 0 to
+15 mrad. `adf` takes its angles from the
 shared parameters `adf_inner_mrad` and `adf_outer_mrad`. Vibrational EELS needs
 evenly spaced MD frames in time order and refuses frozen phonons. It returns the
 intensity against frequency and scattering vector, for each probe position when
@@ -135,7 +137,7 @@ each direction of the beam crosses a different part of the sample.
 
 | Technique | Switch | What is recorded |
 |---|---|---|
-| LACBED | `lacbed` | the angles of the direct beam alone, passed by a small aperture where the probe focuses, so discs wider than the Bragg angle do not overlap |
+| LACBED | `lacbed` | the angles of one beam alone, passed by a small aperture where the probe focuses, so discs wider than the Bragg angle do not overlap |
 | Midgley | `midgley` | the real-space plane where the probe focuses. Beams scattered by the sample arrive at separate points there, so position reads as scattering angle, with very fine angular resolution |
 | Midgley vibrational EELS | `midgley_eels` | the same plane at each vibrational frequency, from MD frames |
 
@@ -143,8 +145,12 @@ each direction of the beam crosses a different part of the sample.
 pipeline = multislice()
 pipeline.parameters = {**pipeline.parameters, "aperture_mrad": 10.0, "defocus_angstrom": -1000.0}
 pipeline["propagate_multislice"].default_kwargs.update(scan_pixels=1, scan_pixels_y=1)
-pattern = pipeline.execute({"structure": structure, "widen_cell": True, "adf": False, "midgley": True})
+pattern = pipeline.execute({"structure": structure, "widen_cell": True, "adf": False, "adf_2": False, "midgley": True})
 ```
+
+The LACBED aperture passes the direct beam. To pass a Bragg beam, set
+`beam_angle_x_mrad` and `beam_angle_y_mrad` on `select_in_crossover_plane` to that
+beam's scattering angle, twice its Bragg angle.
 
 A defocused probe is wide: about twice the convergence angle times the defocus.
 `widen_cell` repeats the cell sideways until it is at least
