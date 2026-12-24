@@ -898,6 +898,35 @@ def _angle_limit_mrad(voltage_eV: float, sampling_angstrom: float) -> float:
     return 1e3 * float(wavelength(float(voltage_eV), make_backend())) * (2 / 3) / (2 * float(sampling_angstrom))
 
 
+#: The coarsest pixel chosen for a wave, in Å. Beside a heavy column a coarser one changes even the
+#: small angles: on a strontium column of 100 Å SrTiO3 at 200 kV, 0.075 Å loses 15 % of the electrons.
+_COARSEST_WAVE_PIXEL = 0.05
+
+
+def _wave_pixel(voltage_eV: float, angles_mrad: Sequence[float]) -> float:
+    """Return the wave's pixel that holds every angle measured, with room to spare.
+
+    Parameters
+    ----------
+    voltage_eV : float
+        Accelerating voltage in eV.
+    angles_mrad : Sequence[float]
+        The largest angle of each detector, and of the probe, in mrad.
+
+    Returns
+    -------
+    float
+        Pixel in Å: 1.2 times the largest angle fits, and it is at most 0.05.
+
+    Notes
+    -----
+    The rule is the one of ``skills/simulation-parameter-selection``.
+    """
+    largest = 1.2 * max([0.0, *map(float, angles_mrad)])
+    # The limit falls as one over the pixel.
+    return min(_COARSEST_WAVE_PIXEL, _angle_limit_mrad(voltage_eV, 1.0) / largest) if largest else _COARSEST_WAVE_PIXEL
+
+
 def _plane_waves_per_axis(aperture: float, cell: np.ndarray, sampling_angstrom: float) -> int:
     """Return how many plane waves per axis hold the whole probe aperture.
 
@@ -970,11 +999,16 @@ def propagate_multislice(
     preview_inner_mrad: float = 60.0,
     preview_outer_mrad: float = 150.0,
     beam: Literal["stem", "tem"] = "stem",
+    scan_pixels_y: int = 0,
+    scan_field_of_view_angstrom: float = 0.0,
+    scan_rotation_deg: float = 0.0,
+    measured_angles_mrad: Sequence[float] = (),
+    cameras: Sequence[Sequence[float]] = (),
 ) -> Any:
     """Propagate the beam through every frame and keep the exit waves.
 
-    The cell is made axis-aligned and periodic when it is not, and scanned on
-    a square grid. What is measured (an image, a diffraction pattern, a
+    The cell is made axis-aligned and periodic when it is not, and scanned as
+    a whole or over a field of view in its middle. What is measured (an image, a diffraction pattern, a
     vibrational spectrum) is a step of its own on these waves, so one
     propagation serves them all.
 
@@ -994,9 +1028,12 @@ def propagate_multislice(
         Slice thickness in Å, by default 1.
     sampling_angstrom : float, optional
         Real-space pixel in Å, by default 0.05. Finer pixels hold larger
-        angles, and the detector must lie inside them.
+        angles, and the detector must lie inside them. ``0`` chooses it from
+        the probe and what ``measured_angles_mrad`` and ``cameras`` need, never
+        coarser than 0.05.
     scan_pixels : int, optional
-        Probe positions per scan axis, by default 8.
+        Probe positions along x, by default 8, and along y unless
+        ``scan_pixels_y`` differs.
     probe_window_angstrom : float, optional
         Side of the window each probe is propagated in, in Å. ``0``, the
         default, is the whole cell. PRISM ignores it.
@@ -1016,6 +1053,21 @@ def propagate_multislice(
         A focused probe that is scanned (default), or one parallel beam through
         the whole cell. The convergence angle, defocus, scan, probe window and
         ``method`` belong to a probe and are not used with ``"tem"``.
+    scan_pixels_y : int, optional
+        Probe positions along y. ``0``, the default, is as many as along x.
+    scan_field_of_view_angstrom : float, optional
+        Width of the scan along x in Å, centred in the cell; along y it follows
+        from square pixels. ``0``, the default, scans the whole cell. A scan
+        wider than the cell sees it repeat.
+    scan_rotation_deg : float, optional
+        Turn the scan about its centre, from x to y, by default 0. The result's
+        x and y stay the scan's own.
+    measured_angles_mrad : Sequence[float], optional
+        The largest angle of each detector that will measure the waves. Used
+        only to choose the pixel when ``sampling_angstrom`` is 0.
+    cameras : Sequence[Sequence[float]], optional
+        ``(pixels, pixel in mrad)`` of each camera that will measure them, as in
+        :func:`diffraction_4dstem`. Used likewise.
 
     Returns
     -------
@@ -1038,13 +1090,13 @@ def propagate_multislice(
     pyslice.nodes.simulate_stem_haadf : HAADF without keeping the waves.
     """
     from .data.atomic_structure import atomic_structure_to_trajectory
-    from .io.build import centered_scan_grid, orthogonalize_trajectory
+    from .io.build import centered_scan_grid, field_of_view_scan, orthogonalize_trajectory
     from .multislice.calculators import MultisliceCalculator
 
-    if min(voltage_eV, slice_thickness_angstrom, sampling_angstrom) <= 0:
-        raise ValueError("Voltage, slice thickness and sampling must be positive.")
-    if min(aperture_mrad, probe_window_angstrom, max_angle_mrad) < 0:
-        raise ValueError("Aperture, probe window and max_angle_mrad must not be negative.")
+    if min(voltage_eV, slice_thickness_angstrom) <= 0:
+        raise ValueError("Voltage and slice thickness must be positive.")
+    if min(aperture_mrad, probe_window_angstrom, max_angle_mrad, sampling_angstrom, scan_field_of_view_angstrom, scan_pixels_y) < 0:
+        raise ValueError("Aperture, probe window, max_angle_mrad, sampling and the scan must not be negative.")
     if beam not in ("stem", "tem"):
         raise ValueError(f"beam must be 'stem' or 'tem'; got {beam!r}.")
     if beam == "tem":
@@ -1054,8 +1106,21 @@ def propagate_multislice(
     if prism and aperture_mrad == 0:
         raise ValueError("PRISM needs a convergent beam: set aperture_mrad above 0, or use method='multislice'.")
     trajectory, transformed = orthogonalize_trajectory(atomic_structure_to_trajectory(structure))
-    scan_pixels = int(scan_pixels) if aperture_mrad > 0 else 1
-    probe_xs, probe_ys = centered_scan_grid(trajectory.box_matrix, scan_pixels)
+    if not sampling_angstrom:
+        sampling_angstrom = _wave_pixel(
+            voltage_eV, [aperture_mrad, *measured_angles_mrad, *(pixels * pixel / 2 for pixels, pixel in cameras)],
+        )
+        seashell.report_readings(message=(
+            f"The wave has {sampling_angstrom:.3g} Å pixels, which hold {_angle_limit_mrad(voltage_eV, sampling_angstrom):.0f} mrad."
+        ))
+    pixels_x, pixels_y = (int(scan_pixels), int(scan_pixels_y or scan_pixels)) if aperture_mrad > 0 else (1, 1)
+    if scan_field_of_view_angstrom and aperture_mrad > 0:
+        probe_xs, probe_ys = field_of_view_scan(trajectory.box_matrix, scan_field_of_view_angstrom, pixels_x, pixels_y)
+    else:
+        probe_xs, probe_ys = (
+            centered_scan_grid(trajectory.box_matrix, count)[axis] for axis, count in enumerate((pixels_x, pixels_y))
+        )
+    positions = pixels_x * pixels_y
     illuminated = 2e-3 * aperture_mrad * abs(defocus_angstrom)
     narrowest = float(min(trajectory.box_matrix[0, 0], trajectory.box_matrix[1, 1]))
     if illuminated > narrowest:
@@ -1066,8 +1131,8 @@ def propagate_multislice(
         ))
     limit = _angle_limit_mrad(voltage_eV, sampling_angstrom)
     largest = min(limit, max_angle_mrad) if max_angle_mrad else limit
-    preview = scan_pixels > 1 and 0 <= preview_inner_mrad < min(preview_outer_mrad, 0.9 * largest)
-    if scan_pixels > 1 and preview_outer_mrad > 0 and preview_inner_mrad >= largest:
+    preview = positions > 1 and 0 <= preview_inner_mrad < min(preview_outer_mrad, 0.9 * largest)
+    if positions > 1 and preview_outer_mrad > 0 and preview_inner_mrad >= largest:
         # Said before the hours of propagation, not by the measuring step after them.
         remedy = (
             f"Use a sampling below {sampling_angstrom * limit / preview_inner_mrad:.3g} Å."
@@ -1096,6 +1161,7 @@ def propagate_multislice(
             sampling=float(sampling_angstrom),
             probe_xs=probe_xs,
             probe_ys=probe_ys,
+            scan_rotation=float(scan_rotation_deg) if aperture_mrad > 0 else 0.0,
             save_path=Path(scratch),
             cleanup_temp_files=True,
             return_layers=-1,
@@ -1109,7 +1175,7 @@ def propagate_multislice(
             prism=plane_waves if prism else False,
         )
         pixels = len(calculator.keep_kxs_indices) * len(calculator.keep_kys_indices)
-        _refuse_waves_beyond_memory((scan_pixels**2 * trajectory.n_frames + plane_waves**2, pixels))
+        _refuse_waves_beyond_memory((positions * trajectory.n_frames + plane_waves**2, pixels))
         result = calculator.run()
         waves = result[0] if isinstance(result, tuple) else result
         data = np.asarray(_to_numpy(waves.reshaped()))[0, ..., -1]
@@ -1126,6 +1192,7 @@ def propagate_multislice(
         "defocus_angstrom": float(defocus_angstrom),
         "slice_thickness_angstrom": float(slice_thickness_angstrom),
         "sampling_angstrom": float(sampling_angstrom),
+        "scan_rotation_deg": float(scan_rotation_deg) if aperture_mrad > 0 else 0.0,
         "probe_window_angstrom": 0.0 if prism else float(probe_window_angstrom),
         "max_angle_mrad": float(max_angle_mrad),
         "thickness_angstrom": float(trajectory.box_matrix[2, 2]),
@@ -1327,6 +1394,7 @@ def _read_exit_waves(exit_waves: Any) -> Any:
         If the Signal is not a set of exit waves from that step.
     """
     from .backend import make_backend
+    from .io.build import rotated_scan
     from .multislice.multislice import Probe
     from .postprocessing.wf_data import WFData
 
@@ -1346,11 +1414,12 @@ def _read_exit_waves(exit_waves: Any) -> Any:
     backend = make_backend()
     probe_xs, probe_ys, frames, kxs, kys = (np.asarray(axis.values, dtype=float) for axis in exit_waves.dimensions)
     xs, ys = (np.arange(count) * size for count, size in zip(shape, step))
-    positions = [(x, y) for y in probe_ys for x in probe_xs]  # PySlice stores x fastest
+    # PySlice stores x fastest.
+    positions = rotated_scan(probe_xs, probe_ys, float(simulation.to_dict().get("scan_rotation_deg", 0.0)))
     waves = np.asarray(exit_waves.data).swapaxes(0, 1)
     array = backend.asarray(waves.reshape(len(positions), *waves.shape[2:])[..., None], dtype=backend.complex_dtype)
     return WFData(
-        probe_positions=positions,
+        probe_positions=[tuple(position) for position in positions.tolist()],
         probe_xs=probe_xs.tolist(),
         probe_ys=probe_ys.tolist(),
         time=frames if names[2] == "time" else np.zeros(len(frames)),
@@ -1454,13 +1523,104 @@ def annular_dark_field(exit_waves: Any, inner_mrad: float = 60.0, outer_mrad: fl
     )
 
 
-def diffraction_4dstem(exit_waves: Any) -> Any:
+def _shares_of_pixels(ks: np.ndarray, pixels: int, pixel: float, spots: bool = False) -> np.ndarray:
+    """Return how much of each calculated sample falls on each camera pixel.
+
+    Parameters
+    ----------
+    ks : numpy.ndarray
+        Evenly spaced scattering vectors in 1/Å.
+    pixels : int
+        Camera pixels along this axis. Number ``pixels // 2`` is centred on the
+        beam.
+    pixel : float
+        Camera pixel in 1/Å.
+    spots : bool, optional
+        Whether a sample is a spot, as for a parallel beam on a cell that
+        repeats. By default it stands for the interval around it.
+
+    Returns
+    -------
+    numpy.ndarray
+        Shares, camera pixels by samples. A column adds up to 1 where the
+        camera covers the sample, so intensity is kept whatever the pixels.
+    """
+    step = float(ks[1] - ks[0]) if len(ks) > 1 else pixel
+    edges = (np.arange(pixels + 1) - pixels // 2 - 0.5) * pixel
+    if spots:
+        below = (edges[:, None] > ks[None, :] + 1e-9 * step).astype(float)
+    else:
+        below = np.clip((edges[:, None] - (ks[None, :] - step / 2)) / step, 0.0, 1.0)
+    return np.diff(below, axis=0)
+
+
+def _camera(exit_waves: Any, kxs: np.ndarray, kys: np.ndarray, pixels: int, pixel_mrad: float) -> Tuple[Any, np.ndarray, np.ndarray, Dict[str, Any]]:
+    """Return how a camera reads calculated patterns, and its axes.
+
+    Parameters
+    ----------
+    exit_waves : Signal
+        The waves it measures, for their voltage and the angles they hold.
+    kxs, kys : numpy.ndarray
+        The calculated scattering vectors in 1/Å.
+    pixels : int
+        Camera pixels per side. ``0`` returns the calculated samples.
+    pixel_mrad : float
+        Camera pixel in mrad.
+
+    Returns
+    -------
+    tuple
+        A function from patterns (..., kx, ky) to camera frames, the camera's
+        kx and ky in 1/Å, and its settings for the record.
+
+    Raises
+    ------
+    ValueError
+        If only one of ``pixels`` and ``pixel_mrad`` is set, or one is
+        negative.
+    """
+    if pixels < 0 or pixel_mrad < 0 or bool(pixels) != bool(pixel_mrad):
+        raise ValueError("A camera needs both its pixels per side and its pixel size in mrad; 0 and 0 keep the calculated samples.")
+    if not pixels:
+        return (lambda patterns: patterns), kxs, kys, {}
+    pixels = int(pixels)
+    simulation = exit_waves.metadata.Simulation
+    held = _angle_limit_mrad(simulation.voltage_eV, simulation.sampling_angstrom)
+    if float(simulation.max_angle_mrad):
+        held = min(held, float(simulation.max_angle_mrad))
+    wavelength = _angle_limit_mrad(simulation.voltage_eV, 1.0) * 3e-3
+    pixel, largest = pixel_mrad * 1e-3 / wavelength, pixels * pixel_mrad / 2
+    calculated = max(float(ks[1] - ks[0]) if len(ks) > 1 else 0.0 for ks in (kxs, kys)) * wavelength * 1e3
+    if largest > 1.001 * held:
+        seashell.report_readings(message=(
+            f"The camera reaches {largest:.4g} mrad and the waves {held:.4g} mrad: its rim stays dark."
+        ))
+    parallel = not float(simulation.aperture_mrad)
+    if pixel_mrad < 0.999 * calculated and not parallel:
+        seashell.report_readings(message=(
+            f"The camera's {pixel_mrad:g} mrad pixels are finer than the {calculated:.2g} mrad the cell resolves: neighbours "
+            f"share a value. Repeat the cell sideways to {wavelength * 1e3 / pixel_mrad:.0f} Å to resolve them."
+        ))
+    shares_x, shares_y = (_shares_of_pixels(ks, pixels, pixel, spots=parallel) for ks in (kxs, kys))
+    axis = (np.arange(pixels) - pixels // 2) * pixel
+    record = {"camera_pixels": pixels, "camera_pixel_mrad": float(pixel_mrad), "camera_largest_angle_mrad": float(largest)}
+    return (lambda patterns: shares_x @ patterns @ shares_y.T), axis, axis, record
+
+
+def diffraction_4dstem(exit_waves: Any, camera_pixels: int = 0, camera_pixel_mrad: float = 0.0) -> Any:
     """Return the diffraction pattern at every probe position: 4D-STEM data.
 
     Parameters
     ----------
     exit_waves : Signal
         The result of :func:`propagate_multislice`.
+    camera_pixels : int, optional
+        Camera pixels per side, centred on the beam. ``0``, the default, keeps
+        the calculated samples, one over the cell's width apart.
+    camera_pixel_mrad : float, optional
+        Camera pixel in mrad. The camera reaches half of ``camera_pixels``
+        times this.
 
     Returns
     -------
@@ -1471,21 +1631,34 @@ def diffraction_4dstem(exit_waves: Any) -> Any:
     Raises
     ------
     ValueError
-        If the Signal is not a set of exit waves.
+        If the Signal is not a set of exit waves, or only half of the camera is
+        given.
+
+    Notes
+    -----
+    A camera pixel adds up the intensity of the angles it covers. With a
+    parallel beam each calculated sample is a spot in one pixel. Otherwise,
+    where it is
+    finer than the calculated samples, neighbouring pixels share one: only a
+    wider cell (:func:`widen_cell`) resolves more.
     """
     waves = _read_exit_waves(exit_waves)
     data = np.asarray(exit_waves.data)
-    intensity = np.zeros((*data.shape[:2], *data.shape[3:]))
+    read, kxs, kys, camera = _camera(
+        exit_waves, np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys)), camera_pixels, camera_pixel_mrad,
+    )
+    intensity = np.zeros((*data.shape[:2], len(kxs), len(kys)))
     for frame in range(data.shape[2]):  # frame by frame: a second copy of every wave may not fit
-        intensity += np.abs(data[:, :, frame]) ** 2
-    axes = [*_scan_axes(waves.probe_xs, waves.probe_ys), *_scattering_axes(waves.kxs, waves.kys)]
+        for row in range(data.shape[0]):
+            intensity[row] += read(np.abs(data[row, :, frame]) ** 2)
+    axes = [*_scan_axes(waves.probe_xs, waves.probe_ys), *_scattering_axes(kxs, kys)]
     return _measured_signal(
         intensity / data.shape[2], exit_waves, "4D-STEM", "4D-STEM diffraction intensity", "4D-STEM", axes,
-        2, {"frame_reduction": "mean"},
+        2, {"frame_reduction": "mean", **camera},
     )
 
 
-def diffraction_pattern(exit_waves: Any) -> Any:
+def diffraction_pattern(exit_waves: Any, camera_pixels: int = 0, camera_pixel_mrad: float = 0.0) -> Any:
     """Return one diffraction pattern: the mean over the scan and the frames.
 
     With a parallel beam it is the electron diffraction pattern; over a scan it
@@ -1495,6 +1668,9 @@ def diffraction_pattern(exit_waves: Any) -> Any:
     ----------
     exit_waves : Signal
         The result of :func:`propagate_multislice`.
+    camera_pixels, camera_pixel_mrad : optional
+        The camera, as in :func:`diffraction_4dstem`. ``0``, the default, keeps
+        the calculated samples.
 
     Returns
     -------
@@ -1505,7 +1681,8 @@ def diffraction_pattern(exit_waves: Any) -> Any:
     Raises
     ------
     ValueError
-        If the Signal is not a set of exit waves.
+        If the Signal is not a set of exit waves, or only half of the camera is
+        given.
 
     See Also
     --------
@@ -1515,10 +1692,13 @@ def diffraction_pattern(exit_waves: Any) -> Any:
     data = np.asarray(exit_waves.data)
     frames = data.shape[2]
     pattern = sum(np.mean(np.abs(data[:, :, frame]) ** 2, axis=(0, 1)) for frame in range(frames)) / frames
+    read, kxs, kys, camera = _camera(
+        exit_waves, np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys)), camera_pixels, camera_pixel_mrad,
+    )
     return _measured_signal(
-        pattern, exit_waves, _result_name(exit_waves, "Diffraction", "pattern"),
+        read(pattern), exit_waves, _result_name(exit_waves, "Diffraction", "pattern"),
         _result_name(exit_waves, "Diffraction pattern", "pattern"), "Diffraction",
-        _scattering_axes(waves.kxs, waves.kys), 0, {"frame_reduction": "mean", "scan_reduction": "mean"},
+        _scattering_axes(kxs, kys), 0, {"frame_reduction": "mean", "scan_reduction": "mean", **camera},
     )
 
 
@@ -1555,10 +1735,8 @@ def _in_crossover_plane(exit_waves: Any) -> Tuple[np.ndarray, Any, float]:
     # WFData stores x fastest; the Signal has x first.
     data = np.asarray(_to_numpy(waves.array))[..., -1].reshape(shape[1], shape[0], *shape[2:]).swapaxes(0, 1)
     kxs, kys = np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys))
-    to_origin = (
-        np.exp(2j * np.pi * np.outer(waves.probe_xs, kxs))[:, None, None, :, None]
-        * np.exp(2j * np.pi * np.outer(waves.probe_ys, kys))[None, :, None, None, :]
-    )
+    positions = np.asarray(waves.probe_positions).reshape(shape[1], shape[0], 2).swapaxes(0, 1)[:, :, None, None, None]
+    to_origin = np.exp(2j * np.pi * (positions[..., 0] * kxs[:, None] + positions[..., 1] * kys))
     return data * to_origin, waves, crossover - thickness / 2
 
 

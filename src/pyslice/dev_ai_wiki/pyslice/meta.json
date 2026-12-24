@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "wiki_schema_version": "1.0",
   "last_updated": "2026-12-24",
-  "source_commit": "2dff458",
+  "source_commit": "31bcbf9",
   "entry_point": "index.md",
   "depends_on": []
 }

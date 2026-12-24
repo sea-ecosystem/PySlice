@@ -58,6 +58,19 @@ aperture passes, and returns to angles. `read_angles_in_crossover_plane` keeps
 the plane itself and labels position divided by distance as scattering vector.
 Each returns exit waves, so the ordinary diffraction and TACAW steps measure them.
 
+## The wave's pixel size, and the cameras
+
+`propagate_multislice` works out the wave's pixel size when `sampling_angstrom` is
+0. The multislice band limit keeps angles up to a third of the wavelength over the
+pixel size, so the largest angle the detectors need (`measured_angles_mrad`,
+`cameras`) sets it, with a margin of a fifth. It is never coarser than 0.05 Å, even
+for a camera of small angles: at 0.075 Å a probe on a strontium column of SrTiO₃ was
+already off by 20 to 50%. Only detectors that are switched on count.
+
+A camera (`_camera` in `pipeline_steps.py`) bins the calculated samples into its
+pixels by the area they share, so the total intensity inside it is kept. With a
+parallel beam each calculated sample is a spot, and goes whole into one pixel.
+
 ## Fast-STEM
 
 `multislice/fast_stem.py` is a separate node, not a `method` of

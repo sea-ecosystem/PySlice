@@ -49,7 +49,7 @@
     "name": "annular_dark_field",
     "qualname": "annular_dark_field",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1412,
+    "source_lineno": 1481,
     "signature": "annular_dark_field(exit_waves, inner_mrad, outer_mrad)",
     "doc": "Sum the exit waves' intensity over an annular detector: an ADF image."
   },
@@ -211,7 +211,7 @@
     "name": "checkCache",
     "qualname": "checkCache",
     "path": "src/pyslice/multislice/calculators.py",
-    "source_lineno": 958,
+    "source_lineno": 960,
     "signature": "checkCache(cache_file, cache_wavefunctions, b, expected_n_layers, expected_n_probes, mmap)",
     "doc": "Load a compatible cached frame, optionally leaving it mapped on the CPU."
   },
@@ -301,8 +301,8 @@
     "name": "diffraction_4dstem",
     "qualname": "diffraction_4dstem",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1457,
-    "signature": "diffraction_4dstem(exit_waves)",
+    "source_lineno": 1611,
+    "signature": "diffraction_4dstem(exit_waves, camera_pixels, camera_pixel_mrad)",
     "doc": "Return the diffraction pattern at every probe position: 4D-STEM data."
   },
   {
@@ -310,8 +310,8 @@
     "name": "diffraction_pattern",
     "qualname": "diffraction_pattern",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1488,
-    "signature": "diffraction_pattern(exit_waves)",
+    "source_lineno": 1661,
+    "signature": "diffraction_pattern(exit_waves, camera_pixels, camera_pixel_mrad)",
     "doc": "Return one diffraction pattern: the mean over the scan and the frames."
   },
   {
@@ -391,7 +391,7 @@
     "name": "exit_wave",
     "qualname": "exit_wave",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1824,
+    "source_lineno": 2002,
     "signature": "exit_wave(exit_waves)",
     "doc": "Return the exit waves in real space, as an ideal microscope would image them."
   },
@@ -427,7 +427,7 @@
     "name": "fast_stem",
     "qualname": "fast_stem",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 380,
+    "source_lineno": 403,
     "signature": "fast_stem()",
     "doc": "Build atoms -> Fast-STEM image."
   },
@@ -457,6 +457,15 @@
     "source_lineno": 184,
     "signature": "class FetchStructureInput",
     "doc": "Input for downloading a database entry as a CIF (and optionally loading it)."
+  },
+  {
+    "kind": "function",
+    "name": "field_of_view_scan",
+    "qualname": "field_of_view_scan",
+    "path": "src/pyslice/io/build.py",
+    "source_lineno": 557,
+    "signature": "field_of_view_scan(box_matrix, field_of_view_x, pixels_x, pixels_y)",
+    "doc": "Return probe x and y positions of a scan with square pixels, centred in the cell."
   },
   {
     "kind": "function",
@@ -724,7 +733,7 @@
     "name": "molecular_dynamics",
     "qualname": "molecular_dynamics",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 144,
+    "source_lineno": 150,
     "signature": "molecular_dynamics()",
     "doc": "Build structure -> repeat -> relax -> equilibrate -> molecular dynamics."
   },
@@ -733,7 +742,7 @@
     "name": "multislice",
     "qualname": "multislice",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 311,
+    "source_lineno": 331,
     "signature": "multislice()",
     "doc": "Build atoms -> propagate -> images, diffraction and spectra."
   },
@@ -742,7 +751,7 @@
     "name": "MultisliceCalculator",
     "qualname": "MultisliceCalculator",
     "path": "src/pyslice/multislice/calculators.py",
-    "source_lineno": 31,
+    "source_lineno": 32,
     "signature": "class MultisliceCalculator",
     "doc": "Configure and run multislice electron-scattering simulations."
   },
@@ -868,8 +877,8 @@
     "name": "propagate_multislice",
     "qualname": "propagate_multislice",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 959,
-    "signature": "propagate_multislice(structure, voltage_eV, aperture_mrad, defocus_angstrom, slice_thickness_angstrom, sampling_angstrom, scan_pixels, probe_window_angstrom, max_angle_mrad, method, preview_inner_mrad, preview_outer_mrad, beam)",
+    "source_lineno": 988,
+    "signature": "propagate_multislice(structure, voltage_eV, aperture_mrad, defocus_angstrom, slice_thickness_angstrom, sampling_angstrom, scan_pixels, probe_window_angstrom, max_angle_mrad, method, preview_inner_mrad, preview_outer_mrad, beam, scan_pixels_y, scan_field_of_view_angstrom, scan_rotation_deg, measured_angles_mrad, cameras)",
     "doc": "Propagate the beam through every frame and keep the exit waves."
   },
   {
@@ -895,7 +904,7 @@
     "name": "read_angles_in_crossover_plane",
     "qualname": "read_angles_in_crossover_plane",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1669,
+    "source_lineno": 1847,
     "signature": "read_angles_in_crossover_plane(exit_waves)",
     "doc": "Read scattering angles as positions in the crossover plane (Midgley)."
   },
@@ -997,6 +1006,15 @@
     "source_lineno": 28,
     "signature": "class ResponseFormat",
     "doc": "Supported MCP response formats."
+  },
+  {
+    "kind": "function",
+    "name": "rotated_scan",
+    "qualname": "rotated_scan",
+    "path": "src/pyslice/io/build.py",
+    "source_lineno": 606,
+    "signature": "rotated_scan(xs, ys, rotation_deg)",
+    "doc": "Return a scan's positions turned about its own centre."
   },
   {
     "kind": "function",
@@ -1120,7 +1138,7 @@
     "name": "SEDCalculator",
     "qualname": "SEDCalculator",
     "path": "src/pyslice/multislice/calculators.py",
-    "source_lineno": 995,
+    "source_lineno": 997,
     "signature": "class SEDCalculator",
     "doc": "Experimental atomic spectral-energy-density calculator."
   },
@@ -1138,7 +1156,7 @@
     "name": "select_in_crossover_plane",
     "qualname": "select_in_crossover_plane",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1623,
+    "source_lineno": 1801,
     "signature": "select_in_crossover_plane(exit_waves, aperture_radius_angstrom)",
     "doc": "Pass only the direct beam in the crossover plane, for LACBED."
   },
@@ -1210,7 +1228,7 @@
     "name": "simulate_fast_stem",
     "qualname": "simulate_fast_stem",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1163,
+    "source_lineno": 1230,
     "signature": "simulate_fast_stem(structure, voltage_eV, aperture_mrad, defocus_angstrom, sampling_angstrom)",
     "doc": "Approximate a dark-field image in seconds: Fast-STEM."
   },
@@ -1228,7 +1246,7 @@
     "name": "simulation_steps",
     "qualname": "simulation_steps",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1930,
+    "source_lineno": 2108,
     "signature": "simulation_steps()",
     "doc": "Return what a catalog says about each step, by function name."
   },
@@ -1273,7 +1291,7 @@
     "name": "step_frontends",
     "qualname": "step_frontends",
     "path": "src/pyslice/step_frontends.py",
-    "source_lineno": 494,
+    "source_lineno": 530,
     "signature": "step_frontends()",
     "doc": "Return PySlice's panel declarations."
   },
@@ -1327,7 +1345,7 @@
     "name": "tem_image",
     "qualname": "tem_image",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1744,
+    "source_lineno": 1922,
     "signature": "tem_image(exit_waves, defocus_angstrom, spherical_aberration_mm, objective_aperture_mrad)",
     "doc": "Form the TEM image of a parallel beam through the objective lens."
   },
@@ -1408,7 +1426,7 @@
     "name": "vibrational_eels",
     "qualname": "vibrational_eels",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1861,
+    "source_lineno": 2039,
     "signature": "vibrational_eels(exit_waves, temperature_K, fold_gain_loss)",
     "doc": "Turn exit waves over time into vibrational EELS (the TACAW method)."
   },
@@ -1417,7 +1435,7 @@
     "name": "vibrational_eels_from_md",
     "qualname": "vibrational_eels_from_md",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 415,
+    "source_lineno": 438,
     "signature": "vibrational_eels_from_md()",
     "doc": "Build a structure -> molecular dynamics -> vibrational EELS."
   },

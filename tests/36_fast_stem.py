@@ -85,7 +85,8 @@ def test_the_pipeline_and_its_panel():
     image = image[0] if isinstance(image, (tuple, list)) else image
     assert image.metadata.Simulation.to_dict()["frames"] == 20
     panel = eco.list_step_frontends()["multislice"]
-    settings = {setting["binding"]: setting for section in panel["sections"] for setting in section["inputs"] if setting["binding"]}
+    settings = {setting["binding"] or setting["keyword"]: setting for section in panel["sections"] for setting in section["inputs"]
+                if setting["binding"] or setting["node"] == pipeline_factories.CALCULATION_FAST_STEM}
     assert "calculation" in settings
     assert set(inspect.signature(steps.simulate_fast_stem).parameters) - {"structure"} <= set(settings)
 
@@ -95,7 +96,8 @@ def test_the_multislice_pipeline_offers_the_same_image():
     alone = pipeline_factories.fast_stem()
     alone._resolve_node("simulate_fast_stem").set_attributes(default_kwargs={"sampling_angstrom": 0.1})
     chosen = pipeline_factories.multislice()
-    chosen.parameters = {**chosen.parameters, "sampling_angstrom": 0.1}
+    fast = chosen._resolve_node(pipeline_factories.CALCULATION_FAST_STEM)
+    fast.set_attributes(default_kwargs={**fast.default_kwargs, "sampling_angstrom": 0.1})
     images = [pipeline.execute({"structure": structure, **choice}) for pipeline, choice in (
         (alone, {}), (chosen, {"calculation": pipeline_factories.CALCULATION_FAST_STEM}),
     )]

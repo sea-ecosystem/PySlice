@@ -339,7 +339,7 @@ def _techniques() -> Dict[str, Any]:
     """Return the ready-made settings of the Multislice panel.
 
     Each sets the beam and the detectors a technique is known for, and leaves
-    the structure, the voltage and the pixel size to the operator.
+    the structure and the voltage to the operator.
 
     Returns
     -------
@@ -347,9 +347,11 @@ def _techniques() -> Dict[str, Any]:
         The ``templates`` of the declaration.
     """
     focused = {"calculation": CALCULATION_FULL, "defocus_angstrom": 0.0, "widen_cell": False}
-    scan = {**focused, "propagate_multislice.scan_pixels": 16}
+    pixels = {f"propagate_multislice.{axis}": 16 for axis in ("scan_pixels", "scan_pixels_y")}
+    one = dict.fromkeys(pixels, 1)
+    scan = {**focused, **pixels, "propagate_multislice.scan_field_of_view_angstrom": 10.0}
     raised = {
-        "calculation": CALCULATION_FULL, "propagate_multislice.method": "multislice", "propagate_multislice.scan_pixels": 1,
+        "calculation": CALCULATION_FULL, "propagate_multislice.method": "multislice", **one,
         "propagate_multislice.probe_window_angstrom": 0.0, "widen_cell": True,
     }
     midgley = {**raised, "aperture_mrad": 10.0, "defocus_angstrom": -1000.0, "widen_cell.smallest_width_angstrom": 80.0}
@@ -357,7 +359,8 @@ def _techniques() -> Dict[str, Any]:
         {"label": "ADF imaging", "view": "stem", "help": "An image from the electrons scattered to large angles.",
          "values": {**scan, "aperture_mrad": 30.0, "adf": True, "adf_inner_mrad": 60.0, "adf_outer_mrad": 150.0}},
         {"label": "4D-STEM", "view": "stem", "help": "A diffraction pattern at every probe position.",
-         "values": {**scan, "aperture_mrad": 20.0, "diffraction_4dstem": True}},
+         "values": {**scan, "aperture_mrad": 20.0, "diffraction_4dstem": True, "camera_pixels": 64,
+                    "camera_pixel_mrad": 2.0}},
         {"label": "LACBED", "view": "stem",
          "help": "Large-angle convergent-beam diffraction: the probe is focused 2000 Å below the entrance surface, where an "
                  "aperture passes the direct beam only.",
@@ -370,7 +373,7 @@ def _techniques() -> Dict[str, Any]:
         {"label": "Midgley vibrational EELS", "view": "stem", "help": "Vibrational EELS against momentum. Needs MD frames.",
          "values": {**midgley, "atoms": ATOMS_TRAJECTORY, "midgley_eels": True}},
         {"label": "Vibrational EELS", "view": "stem", "help": "One focused probe on MD frames (TACAW).",
-         "values": {**focused, "propagate_multislice.scan_pixels": 1, "aperture_mrad": 30.0, "atoms": ATOMS_TRAJECTORY,
+         "values": {**focused, **one, "aperture_mrad": 30.0, "atoms": ATOMS_TRAJECTORY,
                     "vibrational_eels": True}},
         {"label": "High-resolution image", "view": "tem",
          "help": "An uncorrected lens at 200 kV and Scherzer defocus: atoms are dark in a thin sample.",
@@ -381,6 +384,30 @@ def _techniques() -> Dict[str, Any]:
         {"label": "Vibrational EELS", "view": "tem", "help": "A parallel beam on MD frames, against momentum (TACAW).",
          "values": {"atoms": ATOMS_TRAJECTORY, "widen_cell": False, "vibrational_eels": True}},
     ]}
+
+
+def _camera(prefix: str) -> Dict[str, Any]:
+    """Return a camera's settings, and that they form a camera.
+
+    Parameters
+    ----------
+    prefix : str
+        Start of its two shared parameters.
+
+    Returns
+    -------
+    dict
+        ``inputs`` and ``layout`` of its section.
+    """
+    pixels, size = f"{prefix}_pixels", f"{prefix}_pixel_mrad"
+    return {
+        "inputs": [
+            _setting(pixels, "Pixels per side", minimum=1),
+            _setting(size, "Pixel size", "mrad", minimum=0,
+                     help="A pixel finer than the wavelength over the cell's width shows no more detail."),
+        ],
+        "layout": {"kind": "camera", "pixels": pixels, "pixel_size": size},
+    }
 
 
 def _detector_sections() -> List[Dict[str, Any]]:
@@ -401,12 +428,12 @@ def _detector_sections() -> List[Dict[str, Any]]:
     annular = [{"title": "ADF", "switch": "adf", "help": annulus, "when": [*_SCANNED, *_FULL], "inputs": [
         _setting(f"adf_{side}_mrad", label, "mrad", minimum=0) for side, label in limits]}]
     annular += [{"title": "ADF", "switch": f"adf_{number}", "help": annulus, "when": [*_SCANNED, *_FULL], "inputs": [
-        _setting(f"{side}_mrad", label, "mrad", node=f"annular_dark_field_{number}", minimum=0) for side, label in limits
+        _setting(f"adf_{number}_{side}_mrad", label, "mrad", minimum=0) for side, label in limits
     ]} for number in (2, 3)]
     detectors = [
         *annular,
         {"title": "4D-STEM", "switch": "diffraction_4dstem", "help": "A diffraction pattern at every probe position.",
-         "when": [*_SCANNED, *_FULL], "inputs": []},
+         "when": [*_SCANNED, *_FULL], **_camera("camera")},
         {"title": "Image", "switch": "tem_image", "help": "The TEM image through the objective lens.", "when": _PARALLEL,
          "inputs": [
              _setting("defocus_angstrom", "Defocus", "Å", node="tem_image",
@@ -416,7 +443,7 @@ def _detector_sections() -> List[Dict[str, Any]]:
                       help="0 is no aperture."),
          ]},
         {"title": "Diffraction", "switch": "diffraction_pattern", "help": "The electron diffraction pattern.",
-         "when": _PARALLEL, "inputs": []},
+         "when": _PARALLEL, **_camera("tem_camera")},
         {"title": "LACBED", "switch": "lacbed", "when": _CROSSOVER,
          "help": "The pattern of the direct beam alone, for angles wider than the Bragg angle.", "inputs": [
              _setting("aperture_radius_angstrom", "Aperture radius at the crossover", "Å", node="select_in_crossover_plane",
@@ -475,13 +502,22 @@ def _multislice_panel() -> Dict[str, Any]:
                 _setting("defocus_angstrom", "Defocus", "Å", help="Negative focuses below the entrance surface.", when=[
                     *_SCANNED, *_only("propagate_multislice.method", "multislice", reason="PRISM does not support defocus yet."),
                 ]),
-                _setting("scan_pixels", "Probe positions per side", node=propagate, minimum=1, when=[*_SCANNED, *_FULL]),
+                *(_setting(keyword, label, unit, node=propagate, minimum=minimum, when=[*_SCANNED, *_FULL], help=text)
+                  for keyword, label, unit, minimum, text in (
+                      ("scan_field_of_view_angstrom", "Field of view", "Å", 0, "Centred in the cell. 0 scans the whole cell."),
+                      ("scan_pixels", "Pixels X", None, 1, None), ("scan_pixels_y", "Pixels Y", None, 1, None),
+                      ("scan_rotation_deg", "Rotation", "deg", None, None),
+                  )),
                 _setting("probe_window_angstrom", "Probe window", "Å", node=propagate, minimum=0,
                          help="0 propagates each probe through the whole cell.", when=_EACH_PROBE),
-            ]},
+                _setting("sampling_angstrom", "Image pixel size", "Å", node=CALCULATION_FAST_STEM, minimum=0,
+                         when=[*_SCANNED, *_only("calculation", CALCULATION_FAST_STEM, reason="Fast-STEM only.")]),
+            ], "layout": {
+                "kind": "scan", "field_of_view": f"{propagate}.scan_field_of_view_angstrom",
+                "pixels_x": f"{propagate}.scan_pixels", "pixels_y": f"{propagate}.scan_pixels_y",
+                "rotation": f"{propagate}.scan_rotation_deg",
+            }},
             {"title": "Detection", "inputs": [
-                _setting("sampling_angstrom", "Pixel size of the wave", "Å", minimum=0,
-                         help="Sets the largest angle that can be measured."),
                 _setting("max_angle_mrad", "Largest angle kept", "mrad", node=propagate, minimum=0,
                          help="0 keeps every angle. A smaller one saves memory.", when=_FULL),
             ]},

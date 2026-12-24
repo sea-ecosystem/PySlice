@@ -50,15 +50,21 @@ CALCULATION_FAST_STEM = "Fast-STEM"
 
 #: The beam, shared by the full calculation and Fast-STEM.
 _BEAM_PARAMETERS: Dict[str, Any] = {
-    "beam": "stem", "voltage_eV": 200_000.0, "aperture_mrad": 30.0, "defocus_angstrom": 0.0, "sampling_angstrom": 0.05,
+    "beam": "stem", "voltage_eV": 200_000.0, "aperture_mrad": 30.0, "defocus_angstrom": 0.0,
 }
 
 #: The detector, shared by the running preview and the final image.
 _DETECTOR_PARAMETERS: Dict[str, Any] = {"adf_inner_mrad": 60.0, "adf_outer_mrad": 150.0}
 
 #: More annular detectors on the same waves, off by default: bright field, then annular bright field.
-_MORE_ANNULAR_DETECTORS: Dict[str, Dict[str, float]] = {
-    "adf_2": {"inner_mrad": 0.0, "outer_mrad": 15.0}, "adf_3": {"inner_mrad": 15.0, "outer_mrad": 30.0},
+_MORE_ANNULAR_DETECTORS: Dict[str, Any] = {
+    "adf_2_inner_mrad": 0.0, "adf_2_outer_mrad": 15.0, "adf_3_inner_mrad": 15.0, "adf_3_outer_mrad": 30.0,
+}
+
+#: The cameras of 4D-STEM and of TEM diffraction. Shared, like every angle, so that the propagation
+#: can choose pixels that hold them.
+_CAMERA_PARAMETERS: Dict[str, Any] = {
+    "camera_pixels": 64, "camera_pixel_mrad": 2.0, "tem_camera_pixels": 256, "tem_camera_pixel_mrad": 0.5,
 }
 
 
@@ -276,19 +282,33 @@ def _full_calculation() -> Any:
         ``"chosen_atoms"``.
     """
     beam = {name: name for name in _BEAM_PARAMETERS}
-    propagate = _step("propagate_multislice", parameters={
-        **beam, "preview_inner_mrad": "adf_inner_mrad", "preview_outer_mrad": "adf_outer_mrad",
-    })
+    propagate = _step(
+        "propagate_multislice", sampling_angstrom=0.0, scan_pixels=16, scan_pixels_y=16, scan_field_of_view_angstrom=10.0,
+        measured_angles_mrad=[
+            seashell.pipeline_parameter(name) for name in (*_DETECTOR_PARAMETERS, *_MORE_ANNULAR_DETECTORS) if "outer" in name
+        ],
+        cameras=[
+            [seashell.pipeline_parameter(f"{camera}_{part}") for part in ("pixels", "pixel_mrad")]
+            for camera in ("camera", "tem_camera")
+        ],
+        parameters={**beam, "preview_inner_mrad": "adf_inner_mrad", "preview_outer_mrad": "adf_outer_mrad"},
+    )
     propagate.input_refs = ["chosen_atoms"]
     detectors = [_step("annular_dark_field", output=True, switch={"variable": "adf", "default": True},
                        parameters={"inner_mrad": "adf_inner_mrad", "outer_mrad": "adf_outer_mrad"})]
     detectors += [
-        _step("annular_dark_field", alias=f"annular_dark_field_{switch[-1]}", output=True,
-              switch={"variable": switch, "default": False}, **angles)
-        for switch, angles in _MORE_ANNULAR_DETECTORS.items()
+        _step("annular_dark_field", alias=f"annular_dark_field_{number}", output=True,
+              switch={"variable": f"adf_{number}", "default": False},
+              parameters={f"{side}_mrad": f"adf_{number}_{side}_mrad" for side in ("inner", "outer")})
+        for number in (2, 3)
     ]
-    detectors += [_step(name, output=True, switch={"variable": name, "default": False})
-                  for name in ("diffraction_4dstem", "tem_image", "diffraction_pattern", "exit_wave")]
+    cameras = {"diffraction_4dstem": "camera", "diffraction_pattern": "tem_camera"}
+    detectors += [
+        _step(name, output=True, switch={"variable": name, "default": False}, parameters={
+            f"camera_{part}": f"{cameras[name]}_{part}" for part in ("pixels", "pixel_mrad") if name in cameras
+        })
+        for name in ("diffraction_4dstem", "tem_image", "diffraction_pattern", "exit_wave")
+    ]
     lacbed = _step("diffraction_pattern", alias="lacbed_pattern", output=True)
     midgley = _step("diffraction_pattern", alias="midgley_pattern", output=True)
     parts = [
@@ -328,7 +348,8 @@ def multislice() -> Any:
                                    -> Vibrational EELS     [vibrational_eels=false]
                                    -> Midgley vib. EELS    [midgley_eels=false]
 
-    One propagation serves every detector. The parameter ``beam`` is ``"stem"``
+    One propagation serves every detector, scanning 10 Å with 16 x 16 pixels.
+    Its own pixel follows from the largest angle among the detectors. The parameter ``beam`` is ``"stem"``
     or ``"tem"``. The annular detectors, 4D-STEM, LACBED and Midgley belong to a
     focused probe, the TEM image to a parallel beam. Fast-STEM gives its own
     image and no detector.
@@ -351,7 +372,7 @@ def multislice() -> Any:
     """
     widen = _step("widen_cell", switch={"variable": "widen_cell", "default": False})
     atoms = _atoms_choice()
-    shared = ("voltage_eV", "aperture_mrad", "defocus_angstrom", "sampling_angstrom")
+    shared = ("voltage_eV", "aperture_mrad", "defocus_angstrom")
     fast = _step("simulate_fast_stem", alias=CALCULATION_FAST_STEM, output=True, parameters={name: name for name in shared})
     fast.input_refs = ["chosen_atoms"]
     calculation = seashell.build_pipeline(
@@ -373,7 +394,9 @@ def multislice() -> Any:
     for alternative in atoms.nodes:
         alternative.input_refs = []
         pipeline.connect(widen, alternative)
-    pipeline.parameters = {**_BEAM_PARAMETERS, **_DETECTOR_PARAMETERS}
+    pipeline.parameters = {
+        **_BEAM_PARAMETERS, **_DETECTOR_PARAMETERS, **_MORE_ANNULAR_DETECTORS, **_CAMERA_PARAMETERS,
+    }
     return pipeline
 
 

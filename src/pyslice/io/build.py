@@ -552,3 +552,80 @@ def centered_scan_grid(box_matrix: np.ndarray, scan_pixels: int) -> Tuple[list, 
     return tuple(  # type: ignore[return-value]
         (np.linspace(0.0, length, n, endpoint=False) + length / (2 * n)).tolist() for length in lengths
     )
+
+
+def field_of_view_scan(
+    box_matrix: np.ndarray, field_of_view_x: float, pixels_x: int, pixels_y: int,
+) -> Tuple[list, list]:
+    """Return probe x and y positions of a scan with square pixels, centred in the cell.
+
+    A microscope's scan: the field of view along x and the two pixel counts are
+    given, and the field of view along y follows from square pixels. Each
+    position is the middle of its pixel.
+
+    Parameters
+    ----------
+    box_matrix : numpy.ndarray
+        3x3 cell in Å; the scan is centred on its first two diagonal lengths.
+    field_of_view_x : float
+        Width of the scan in Å. It may pass the cell, which repeats.
+    pixels_x, pixels_y : int
+        Probe positions along each axis, at least 1.
+
+    Returns
+    -------
+    tuple[list[float], list[float]]
+        x and y coordinates in Å, ready for
+        :meth:`MultisliceCalculator.setup`.
+
+    Raises
+    ------
+    ValueError
+        If the field of view is not positive, or a pixel count is below 1.
+
+    See Also
+    --------
+    centered_scan_grid : The whole cell, for an image that repeats.
+
+    Examples
+    --------
+    >>> field_of_view_scan(np.diag([10.0, 10.0, 3.0]), 4.0, 2, 1)
+    ([4.0, 6.0], [5.0])
+    """
+    if not np.isfinite(field_of_view_x) or field_of_view_x <= 0:
+        raise ValueError("The field of view must be a positive number of Å.")
+    if min(int(pixels_x), int(pixels_y)) < 1:
+        raise ValueError("A scan needs at least 1 pixel along each axis.")
+    pixel = float(field_of_view_x) / int(pixels_x)
+    return tuple(  # type: ignore[return-value]
+        (float(box_matrix[axis][axis]) / 2 + pixel * (np.arange(int(count)) - (int(count) - 1) / 2)).tolist()
+        for axis, count in enumerate((pixels_x, pixels_y))
+    )
+
+
+def rotated_scan(xs: Sequence[float], ys: Sequence[float], rotation_deg: float) -> np.ndarray:
+    """Return a scan's positions turned about its own centre.
+
+    Parameters
+    ----------
+    xs, ys : Sequence[float]
+        Coordinates along each scan axis in Å.
+    rotation_deg : float
+        Angle in degrees, counter-clockwise from x to y.
+
+    Returns
+    -------
+    numpy.ndarray
+        ``(x, y)`` of every position in Å, x fastest, as PySlice orders a scan.
+
+    Examples
+    --------
+    >>> rotated_scan([0.0, 2.0], [1.0], 90.0).round(6).tolist()
+    [[1.0, 0.0], [1.0, 2.0]]
+    """
+    grid = np.array([(x, y) for y in ys for x in xs], dtype=float)
+    if not rotation_deg:
+        return grid
+    centre = np.array([np.mean(xs), np.mean(ys)])
+    cosine, sine = np.cos(np.deg2rad(rotation_deg)), np.sin(np.deg2rad(rotation_deg))
+    return (grid - centre) @ np.array([[cosine, sine], [-sine, cosine]]) + centre

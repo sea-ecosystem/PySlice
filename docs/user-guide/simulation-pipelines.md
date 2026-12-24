@@ -70,7 +70,7 @@ To leave a step out, add `"repeat_cell": False`, `"relax": False`,
 from pyslice.pipeline_factories import multislice
 
 pipeline = multislice()
-pipeline["propagate_multislice"].default_kwargs.update(scan_pixels=16)
+pipeline["propagate_multislice"].default_kwargs.update(scan_field_of_view_angstrom=10.0, scan_pixels=16, scan_pixels_y=16)
 image, diffraction = pipeline.execute({
     "structure": trajectory,
     "atoms": "MD trajectory",       # or "static", "frozen phonons"
@@ -91,6 +91,24 @@ Choose the beam with the shared parameter `beam`, for example
 |---|---|---|
 | `stem` | a focused, scanned probe | `adf`, `adf_2`, `adf_3`, `diffraction_4dstem`, `lacbed`, `midgley`, `midgley_eels`, `vibrational_eels`, `exit_wave` |
 | `tem` | one parallel beam; scan and probe settings are ignored | `tem_image`, `diffraction_pattern`, `vibrational_eels`, `exit_wave` |
+
+The scan is set on `propagate_multislice`:
+
+| Keyword | Meaning |
+|---|---|
+| `scan_field_of_view_angstrom` | width of the scan, centered in the cell; 0 scans the whole cell |
+| `scan_pixels`, `scan_pixels_y` | probe positions along x and y; with a field of view, pixels are square and the height follows |
+| `scan_rotation_deg` | turns the scan about its center |
+
+`diffraction_4dstem` and `diffraction_pattern` record on a camera. Set its pixels
+and their size with the shared parameters `camera_pixels` and `camera_pixel_mrad`
+(`tem_camera_pixels` and `tem_camera_pixel_mrad` for a parallel beam). It covers
+angles up to half its width: 64 pixels of 2 mrad reach 64 mrad. With 0 pixels the
+patterns keep the calculated samples.
+
+`sampling_angstrom` is the pixel size of the calculated wave, not of the scan. At
+0, the default here, it is worked out from the largest angle any switched-on
+detector needs, and is never coarser than 0.05 Å.
 
 All detectors are measured from one propagation. `adf` takes its angles from the
 shared parameters `adf_inner_mrad` and `adf_outer_mrad`. Vibrational EELS needs
@@ -124,7 +142,7 @@ each direction of the beam crosses a different part of the sample.
 ```python
 pipeline = multislice()
 pipeline.parameters = {**pipeline.parameters, "aperture_mrad": 10.0, "defocus_angstrom": -1000.0}
-pipeline["propagate_multislice"].default_kwargs.update(scan_pixels=1)
+pipeline["propagate_multislice"].default_kwargs.update(scan_pixels=1, scan_pixels_y=1)
 pattern = pipeline.execute({"structure": structure, "widen_cell": True, "adf": False, "midgley": True})
 ```
 

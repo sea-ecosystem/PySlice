@@ -406,3 +406,82 @@ def test_force_fields_offered_are_the_ones_the_steps_accept():
     sections = _panels()["molecular_dynamics"]["sections"]
     device = next(setting for section in sections for setting in section["inputs"] if setting["binding"] == "device")
     assert set(device["when"][0]["values"]) == set(get_args(steps.ForceField)) - {"lennard-jones"}
+
+
+def _adf(argon, **scan):
+    """Return a dark-field image of argon over a scan."""
+    return steps.annular_dark_field(steps.propagate_multislice(argon, **{**BEAM, **scan}), 30.0, 45.0)
+
+
+def test_a_scan_has_a_field_of_view_and_square_pixels(argon):
+    image = _adf(argon, scan_pixels=4, scan_pixels_y=2, scan_field_of_view_angstrom=4.0)
+    x, y = (np.asarray(axis.values) for axis in image.dimensions)
+    middle = atomic_structure_to_trajectory(argon).box_matrix[0, 0] / 2
+    np.testing.assert_allclose(x - middle, [-1.5, -0.5, 0.5, 1.5], atol=1e-6)
+    np.testing.assert_allclose(y - middle, [-0.5, 0.5], atol=1e-6)
+    with pytest.raises(ValueError, match="scan must not be negative"):
+        _adf(argon, scan_field_of_view_angstrom=-1.0)
+
+
+def test_a_turned_scan_turns_the_image(argon):
+    scan = {"scan_pixels": 3, "scan_field_of_view_angstrom": 4.0}
+    # Off the atoms' symmetry: tilt the comparison by moving the atoms, not the scan.
+    trajectory = atomic_structure_to_trajectory(argon)
+    trajectory.positions[:, 0, :2] += (0.7, 0.3)
+    plain, turned = (np.asarray(_adf(trajectory.sea, **scan, scan_rotation_deg=angle).data) for angle in (0.0, 90.0))
+    assert np.ptp(plain) > 0.05 * plain.max()
+    np.testing.assert_allclose(turned, plain[::-1].T, rtol=1e-2)
+
+
+def test_a_turned_scan_does_not_move_the_crossover_plane(wide_argon):
+    waves = _raised(wide_argon, scan_pixels=2, scan_field_of_view_angstrom=6.0, scan_rotation_deg=30.0)
+    each = np.asarray(steps.annular_dark_field(steps.read_angles_in_crossover_plane(waves), 0.0, 3.0).data)
+    np.testing.assert_allclose(each, each.mean(), rtol=0.05)
+
+
+@pytest.mark.parametrize("pixel_mrad", [1.0, 7.0])
+def test_a_camera_keeps_the_intensity_it_covers(waves, pixel_mrad):
+    whole = steps.diffraction_4dstem(waves)
+    pixels = int(2 * 130 / pixel_mrad)  # wider than the waves
+    seen = steps.diffraction_4dstem(waves, camera_pixels=pixels, camera_pixel_mrad=pixel_mrad)
+    assert np.asarray(seen.data).shape == (2, 2, pixels, pixels)
+    np.testing.assert_allclose(np.sum(seen.data, axis=(2, 3)), np.sum(whole.data, axis=(2, 3)), rtol=1e-6)
+    wavelength = 0.03701  # Å at 100 kV
+    k = np.asarray(seen.dimensions[2].values)
+    assert k[pixels // 2] == 0 and (k[1] - k[0]) * wavelength * 1e3 == pytest.approx(pixel_mrad, rel=1e-3)
+    assert seen.metadata.Simulation.to_dict()["camera_largest_angle_mrad"] == pytest.approx(pixels * pixel_mrad / 2)
+
+
+def test_a_camera_needs_pixels_and_their_size(waves):
+    with pytest.raises(ValueError, match="both"):
+        steps.diffraction_4dstem(waves, camera_pixels=16)
+
+
+def test_a_parallel_beam_makes_spots_on_the_camera(argon):
+    waves = steps.propagate_multislice(argon, beam="tem", voltage_eV=1e5, sampling_angstrom=0.15, slice_thickness_angstrom=2.0)
+    seen = np.asarray(steps.diffraction_pattern(waves, camera_pixels=200, camera_pixel_mrad=0.5).data)
+    whole = np.asarray(steps.diffraction_pattern(waves).data)
+    assert seen.max() == pytest.approx(whole.max())  # the direct beam stays in one pixel
+    assert seen[100, 100] == seen.max()
+
+
+@pytest.mark.parametrize(("angles", "cameras", "expected"), [
+    ([20.0], [], 0.05), ([400.0], [], 0.03701 / (3 * 1.2 * 0.4)), ([], [(100, 8.0)], 0.03701 / (3 * 1.2 * 0.4)),
+])
+def test_the_wave_pixel_holds_every_angle_measured(argon, angles, cameras, expected):
+    waves = steps.propagate_multislice(
+        argon, **{**BEAM, "sampling_angstrom": 0.0, "scan_pixels": 1, "slice_thickness_angstrom": 6.0},
+        measured_angles_mrad=angles, cameras=cameras,
+    )
+    assert waves.metadata.Simulation.sampling_angstrom == pytest.approx(expected, rel=1e-3)
+
+
+def test_the_multislice_pipeline_measures_with_its_camera(argon):
+    pipeline = eco.Pipeline.from_json(pipeline_factories.multislice().to_json())
+    pipeline.parameters = {**pipeline.parameters, "camera_pixels": 20, "camera_pixel_mrad": 40.0, "aperture_mrad": 20.0}
+    _set(pipeline, "propagate_multislice", scan_pixels=2, scan_pixels_y=1, slice_thickness_angstrom=6.0)
+    result = pipeline.execute({"structure": argon, "adf": False, "diffraction_4dstem": True})
+    result = result[0] if isinstance(result, (tuple, list)) else result
+    assert np.asarray(result.data).shape == (2, 1, 20, 20)
+    simulation = result.metadata.Simulation.to_dict()
+    assert simulation["sampling_angstrom"] == pytest.approx(0.02508 / (3 * 1.2 * 0.4), rel=1e-3)
