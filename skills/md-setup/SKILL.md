@@ -19,6 +19,10 @@ spectroscopy consume.
 
 ## Core Rules
 
+- **Settings a user does not state:** `pyslice.md.automatic` chooses them from
+  the atoms, the purpose and the accuracy wanted, with a reason for each. The
+  `molecular_dynamics` pipeline uses it by default. Ask for temperature and
+  purpose; do not ask a non-expert for a timestep or tolerance.
 - **Install:** `pip install 'pyslice[md]'` — pulls `orb-models`, which pins
   **Python 3.12** (no 3.13 wheels). ML weights download on first use (large);
   GPU strongly recommended for production runs.

@@ -8,7 +8,7 @@ sea-eco's catalog, such as Poseidon. Each starts from a marked
 
 | Pipeline | What it does |
 |---|---|
-| `molecular_dynamics` | relax → equilibrate → production; returns a trajectory |
+| `molecular_dynamics` | repeat a small cell → relax → equilibrate → production; returns a trajectory |
 | `multislice` | choose the atoms → propagate once → measure what you ask for |
 | `fast_stem` | choose the atoms → an approximate dark-field image in seconds |
 | `vibrational_eels_from_md` | both of the above in one run, ending in a spectrum |
@@ -18,18 +18,50 @@ sea-eco's catalog, such as Poseidon. Each starts from a marked
 ```python
 from pyslice.pipeline_factories import molecular_dynamics
 
+trajectory = molecular_dynamics().execute(
+    {"structure": structure},
+    parameters={"temperature_K": 300, "purpose": "images", "thoroughness": "standard"},
+)
+```
+
+You say what only you know; PySlice chooses the rest from the atoms:
+
+| You give | Values |
+|---|---|
+| `temperature_K` | the sample's temperature |
+| `purpose` | `images` or `vibrational EELS` |
+| `thoroughness` | `quick`, `standard` or `careful` |
+
+| PySlice chooses | From |
+|---|---|
+| Force field and device | what is installed; a graphics card when there is one |
+| How often to repeat the cell | at least 10 to 30 Å wide; never across vacuum |
+| Timestep | the lightest atom: 0.5 fs with hydrogen, 1 fs, or 2 fs when all are heavy; half above 1000 K |
+| When equilibration ends | how much a cell of this many atoms fluctuates |
+| Frames and spacing for images | 10, 20 or 40 snapshots, 500 fs apart |
+| Frames and spacing for vibrational EELS | the highest frequency the lightest atom can have, and a resolution of 1, 0.5 or 0.25 THz |
+
+Each choice is reported as the step starts and kept with its reason in the
+trajectory's `metadata.build`. They are starting points, not proof of
+convergence: check that a more careful run gives the same answer. The repeated
+cell is also thicker along the beam, so build a sample of the thickness you want
+first.
+
+To set everything yourself, use `"settings": "custom"` (a panel's **For theory**
+view; **For microscopy** is `"automatic"`). A step's own settings
+are its `default_kwargs`, and are ignored while `settings` is `"automatic"`:
+
+```python
 pipeline = molecular_dynamics()
 pipeline["run_molecular_dynamics"].default_kwargs.update(steps=10_000, save_every=10)
 trajectory = pipeline.execute(
     {"structure": structure},
-    parameters={"force_field": "orb-v3-direct-inf-omat", "temperature_K": 300, "timestep_fs": 1.0},
+    parameters={"settings": "custom", "force_field": "orb-v3-direct-inf-omat", "temperature_K": 300, "timestep_fs": 1.0},
 )
 ```
 
-The force field, temperature and timestep are shared by all three steps.
-A step's own settings are its `default_kwargs`. To leave a step out, add
-`"relax": False`, `"equilibrate": False` or `"production": False` to the inputs.
-Production continues from the velocities equilibration ended with.
+To leave a step out, add `"repeat_cell": False`, `"relax": False`,
+`"equilibrate": False` or `"production": False` to the inputs. Production continues from the velocities equilibration ended with.
 `lennard-jones` is for trying things out, not for real materials.
 
 ## Image it

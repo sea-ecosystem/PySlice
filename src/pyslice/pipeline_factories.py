@@ -4,7 +4,7 @@ Each function builds one ordinary, editable sea-eco Pipeline from the nodes of
 :mod:`pyslice.nodes`:
 
 ``molecular_dynamics``
-    relax -> equilibrate -> run, each step behind a switch.
+    repeat a small cell -> relax -> equilibrate -> run, each step behind a switch.
 ``multislice``
     static atoms, frozen phonons or trajectory frames -> propagate -> HAADF,
     4D-STEM, exit wave and vibrational EELS, each behind a switch.
@@ -31,8 +31,8 @@ ATOMS_TRAJECTORY = "MD trajectory"
 #: Settings the three molecular-dynamics steps share, with their defaults: one
 #: force field and one temperature run the whole pipeline (PIPE-25).
 _FORCE_FIELD_PARAMETERS: Dict[str, Any] = {
-    "force_field": "orb-v3-direct-inf-omat",
-    "device": "cpu",
+    "force_field": "automatic",
+    "device": "automatic",
     "orb_precision": "float32-high",
     "orb_weights_file": "",
     "fairchem_task": "omat",
@@ -41,6 +41,8 @@ _FORCE_FIELD_PARAMETERS: Dict[str, Any] = {
     "lj_cutoff_angstrom": 0.0,
 }
 _DYNAMICS_PARAMETERS: Dict[str, Any] = {"temperature_K": 300.0, "timestep_fs": 1.0, "seed": 0}
+#: How the steps choose what is not given (:mod:`pyslice.md.automatic`).
+_CHOICE_PARAMETERS: Dict[str, Any] = {"settings": "automatic", "purpose": "images", "thoroughness": "standard"}
 
 #: The detector, shared by the running preview and the final image.
 _DETECTOR_PARAMETERS: Dict[str, Any] = {"adf_inner_mrad": 60.0, "adf_outer_mrad": 150.0}
@@ -107,16 +109,18 @@ def _pipeline(name: str, nodes: Sequence[Any], short: str, long: str, use: Seque
 
 
 def _dynamics_steps() -> list:
-    """Return relax, equilibrate and run, sharing one force field.
+    """Return repeat, relax, equilibrate and run, sharing one force field.
 
     Returns
     -------
     list[PipelineNode]
-        The three nodes, in order. The first two have switches.
+        The four nodes, in order. All but the last have switches.
     """
-    force_field = {name: name for name in _FORCE_FIELD_PARAMETERS}
+    choices = {name: name for name in _CHOICE_PARAMETERS}
+    force_field = {**choices, **{name: name for name in _FORCE_FIELD_PARAMETERS}}
     dynamics = {**force_field, **{name: name for name in _DYNAMICS_PARAMETERS}}
     return [
+        _step("repeat_small_cell", switch={"variable": "repeat_cell", "default": True}, parameters=choices),
         _step("relax_structure", switch={"variable": "relax", "default": True}, parameters=force_field),
         _step("equilibrate_structure", switch={"variable": "equilibrate", "default": True}, parameters=dynamics),
         _step("run_molecular_dynamics", parameters=dynamics),
@@ -124,18 +128,20 @@ def _dynamics_steps() -> list:
 
 
 def molecular_dynamics() -> Any:
-    """Build structure -> relax -> equilibrate -> molecular dynamics.
+    """Build structure -> repeat -> relax -> equilibrate -> molecular dynamics.
 
     ::
 
-        structure -> relax_structure [relax=true] -> equilibrate_structure [equilibrate=true]
-                  -> run_molecular_dynamics [production=true]
+        structure -> repeat_small_cell [repeat_cell=true] -> relax_structure [relax=true]
+                  -> equilibrate_structure [equilibrate=true] -> run_molecular_dynamics [production=true]
 
     Returns
     -------
     Pipeline
         Bound to ``"structure"``. With ``production`` off it returns the
-        equilibrated, or only relaxed, structure.
+        equilibrated, or only relaxed, structure. With ``settings`` at
+        ``"automatic"`` the steps choose their own settings from the atoms, for
+        ``purpose`` and ``thoroughness``; ``"custom"`` uses the ones given.
 
     Raises
     ------
@@ -146,22 +152,23 @@ def molecular_dynamics() -> Any:
     --------
     multislice : What the trajectory is for.
     """
-    relax, equilibrate, production = nodes = _dynamics_steps()
+    repeat, relax, equilibrate, production = nodes = _dynamics_steps()
     production.switch = {"variable": "production", "default": True}
     production.set_attributes(return_output=True)
     pipeline = _pipeline(
         "molecular_dynamics", nodes,
         "Relax a structure, bring it to temperature, and record a trajectory (PySlice).",
-        "Relaxes the atoms, equilibrates until temperature and energy are steady, then records a trajectory that "
-        "continues from the equilibrated velocities. One force field, temperature and timestep serve all three "
-        "steps, and each step can be switched off.",
+        "Repeats a small cell, relaxes the atoms, equilibrates until temperature and energy are steady, then records "
+        "a trajectory that continues from the equilibrated velocities. Chooses its settings from the atoms unless "
+        "they are set to custom. One force field and temperature serve every step, and each step can be switched off.",
         ["Thermal motion for multislice, 4D-STEM or vibrational EELS."],
         ["An image with thermal scattering only: frozen phonons in the multislice pipeline are much faster."],
     )
-    pipeline.bind_input(relax, name="structure")
+    pipeline.bind_input(repeat, name="structure")
+    pipeline.connect(repeat, relax)
     pipeline.connect(relax, equilibrate)
     pipeline.connect(equilibrate, production)
-    pipeline.parameters = {**_FORCE_FIELD_PARAMETERS, **_DYNAMICS_PARAMETERS}
+    pipeline.parameters = {**_CHOICE_PARAMETERS, **_FORCE_FIELD_PARAMETERS, **_DYNAMICS_PARAMETERS}
     pipeline.set_output_policy(production, store_output=True)
     return pipeline
 
@@ -315,7 +322,7 @@ def vibrational_eels_from_md() -> Any:
 
     ::
 
-        structure -> relax -> equilibrate -> run -> propagate -> vibrational_eels -> spectrum
+        structure -> repeat -> relax -> equilibrate -> run -> propagate -> vibrational_eels -> spectrum
 
     Returns
     -------
@@ -332,7 +339,8 @@ def vibrational_eels_from_md() -> Any:
     --------
     multislice : Reuses a trajectory that already exists.
     """
-    relax, equilibrate, production = dynamics = _dynamics_steps()
+    dynamics = _dynamics_steps()
+    production = dynamics[-1]
     production.set_attributes(return_output=True)
     propagate = _step("propagate_multislice", scan_pixels=1)
     transform = _step("vibrational_eels", output=True)
@@ -347,10 +355,12 @@ def vibrational_eels_from_md() -> Any:
         ["A first phonon spectrum of a structure that has no trajectory yet."],
         ["Several spectra from one trajectory: record it once, then use the multislice pipeline."],
     )
-    pipeline.bind_input(relax, name="structure")
+    pipeline.bind_input(dynamics[0], name="structure")
     for source, target in zip([*dynamics, propagate, transform], [*dynamics[1:], propagate, transform, total]):
         pipeline.connect(source, target)
     for kept in (production, transform, total):
         pipeline.set_output_policy(kept, store_output=True)
-    pipeline.parameters = {**_FORCE_FIELD_PARAMETERS, **_DYNAMICS_PARAMETERS}
+    pipeline.parameters = {
+        **_CHOICE_PARAMETERS, "purpose": "vibrational EELS", **_FORCE_FIELD_PARAMETERS, **_DYNAMICS_PARAMETERS,
+    }
     return pipeline

@@ -1381,6 +1381,7 @@ class PySliceService:
         by refining sampling/slice thickness until the observable stops
         changing.
         """
+        from ..md.automatic import vibrational_sampling
         from ..multislice.trajectory import Trajectory
 
         trajectory = self._require_type(params.trajectory_handle, Trajectory)
@@ -1476,8 +1477,9 @@ class PySliceService:
 
         # Frame counts: frozen phonon vs MD sampling.
         if goal == SimulationGoal.TACAW:
-            dt_frame = 1.0 / (2.0 * params.target_max_frequency_THz)  # ps
-            n_frames = int(math.ceil(1.0 / (params.target_frequency_resolution_THz * dt_frame)))
+            dt_frame, n_frames = vibrational_sampling(  # ps
+                params.target_max_frequency_THz, params.target_frequency_resolution_THz
+            )
             suggested["md_plan"] = {
                 "frame_spacing_ps": round(dt_frame, 5),
                 "n_frames": n_frames,

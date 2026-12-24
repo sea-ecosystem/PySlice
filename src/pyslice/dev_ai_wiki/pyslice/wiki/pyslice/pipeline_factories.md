@@ -17,22 +17,22 @@ Ready-made simulation pipelines, for sea-eco's pipeline catalog.
 
 ## Module-level functions
 
-### `molecular_dynamics()` *(line 124)*
-Build structure -> relax -> equilibrate -> molecular dynamics.
+### `molecular_dynamics()` *(line 130)*
+Build structure -> repeat a small cell -> relax -> equilibrate -> molecular dynamics.
 
-Switches `relax`, `equilibrate`, `production`. Force field, temperature and timestep are shared parameters (PIPE-25).
+Switches `repeat_cell`, `relax`, `equilibrate`, `production`. Force field, temperature and timestep are shared parameters (PIPE-25). `settings`, `force_field` and `device` default to `automatic`.
 
-### `multislice()` *(line 196)*
+### `multislice()` *(line 228)*
 Build atoms -> propagate -> images, diffraction and spectra.
 
 Choice variable `atoms`, whose result is bound as `chosen_atoms` (a result may not share the variable's name). Needs sea-eco from 2026-12-23 or later (whole collections as named inputs).
 
-### `fast_stem()` *(line 278)*
+### `fast_stem()` *(line 285)*
 Build atoms -> Fast-STEM image.
 
 Shares the atoms choice with `multislice()` through `_atoms_choice()`.
 
-### `vibrational_eels_from_md()` *(line 263)*
+### `vibrational_eels_from_md()` *(line 320)*
 Build a structure -> molecular dynamics -> vibrational EELS.
 
 Ends in sea-eco's `sum` node, not one of ours.
