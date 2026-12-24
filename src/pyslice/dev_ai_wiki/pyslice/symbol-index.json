@@ -49,7 +49,7 @@
     "name": "annular_dark_field",
     "qualname": "annular_dark_field",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1347,
+    "source_lineno": 1412,
     "signature": "annular_dark_field(exit_waves, inner_mrad, outer_mrad)",
     "doc": "Sum the exit waves' intensity over an annular detector: an ADF image."
   },
@@ -301,7 +301,7 @@
     "name": "diffraction_4dstem",
     "qualname": "diffraction_4dstem",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1392,
+    "source_lineno": 1457,
     "signature": "diffraction_4dstem(exit_waves)",
     "doc": "Return the diffraction pattern at every probe position: 4D-STEM data."
   },
@@ -310,7 +310,7 @@
     "name": "diffraction_pattern",
     "qualname": "diffraction_pattern",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1423,
+    "source_lineno": 1488,
     "signature": "diffraction_pattern(exit_waves)",
     "doc": "Return one diffraction pattern: the mean over the scan and the frames."
   },
@@ -373,7 +373,7 @@
     "name": "equilibrate_structure",
     "qualname": "equilibrate_structure",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 481,
+    "source_lineno": 531,
     "signature": "equilibrate_structure(structure, force_field, temperature_K, timestep_fs, ensemble, friction_per_fs, min_steps, max_steps, check_interval, temperature_spread_K, temperature_offset_K, energy_spread, if_not_converged, pressure_bar, bulk_modulus_GPa, thermostat_time_fs, barostat_time_fs, seed, device, orb_precision, orb_weights_file, fairchem_task, lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom, settings, purpose, thoroughness)",
     "doc": "Bring a structure to a temperature and hold it until it is steady."
   },
@@ -391,7 +391,7 @@
     "name": "exit_wave",
     "qualname": "exit_wave",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1563,
+    "source_lineno": 1824,
     "signature": "exit_wave(exit_waves)",
     "doc": "Return the exit waves in real space, as an ideal microscope would image them."
   },
@@ -427,7 +427,7 @@
     "name": "fast_stem",
     "qualname": "fast_stem",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 306,
+    "source_lineno": 380,
     "signature": "fast_stem()",
     "doc": "Build atoms -> Fast-STEM image."
   },
@@ -472,7 +472,7 @@
     "name": "frozen_phonon_configurations",
     "qualname": "frozen_phonon_configurations",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 738,
+    "source_lineno": 788,
     "signature": "frozen_phonon_configurations(structure, count, rms_displacement_angstrom, seed)",
     "doc": "Displace every atom at random, several times: the frozen-phonon model."
   },
@@ -724,7 +724,7 @@
     "name": "molecular_dynamics",
     "qualname": "molecular_dynamics",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 135,
+    "source_lineno": 144,
     "signature": "molecular_dynamics()",
     "doc": "Build structure -> repeat -> relax -> equilibrate -> molecular dynamics."
   },
@@ -733,7 +733,7 @@
     "name": "multislice",
     "qualname": "multislice",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 233,
+    "source_lineno": 311,
     "signature": "multislice()",
     "doc": "Build atoms -> propagate -> images, diffraction and spectra."
   },
@@ -868,8 +868,8 @@
     "name": "propagate_multislice",
     "qualname": "propagate_multislice",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 909,
-    "signature": "propagate_multislice(structure, voltage_eV, aperture_mrad, defocus_angstrom, slice_thickness_angstrom, sampling_angstrom, scan_pixels, probe_window_angstrom, max_angle_mrad, method, preview_inner_mrad, preview_outer_mrad)",
+    "source_lineno": 959,
+    "signature": "propagate_multislice(structure, voltage_eV, aperture_mrad, defocus_angstrom, slice_thickness_angstrom, sampling_angstrom, scan_pixels, probe_window_angstrom, max_angle_mrad, method, preview_inner_mrad, preview_outer_mrad, beam)",
     "doc": "Propagate the beam through every frame and keep the exit waves."
   },
   {
@@ -889,6 +889,15 @@
     "source_lineno": 837,
     "signature": "class PySliceService",
     "doc": "Stateful service used by the PySlice MCP tools."
+  },
+  {
+    "kind": "function",
+    "name": "read_angles_in_crossover_plane",
+    "qualname": "read_angles_in_crossover_plane",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 1669,
+    "signature": "read_angles_in_crossover_plane(exit_waves)",
+    "doc": "Read scattering angles as positions in the crossover plane (Midgley)."
   },
   {
     "kind": "function",
@@ -913,7 +922,7 @@
     "name": "relax_structure",
     "qualname": "relax_structure",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 364,
+    "source_lineno": 414,
     "signature": "relax_structure(structure, force_field, max_force_eV_per_angstrom, max_steps, optimizer, relax_cell, device, orb_precision, orb_weights_file, fairchem_task, lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom, settings, purpose, thoroughness)",
     "doc": "Move the atoms to the nearest energy minimum of a force field."
   },
@@ -994,7 +1003,7 @@
     "name": "run_molecular_dynamics",
     "qualname": "run_molecular_dynamics",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 628,
+    "source_lineno": 678,
     "signature": "run_molecular_dynamics(structure, force_field, temperature_K, timestep_fs, steps, save_every, ensemble, friction_per_fs, settling_steps, seed, device, orb_precision, orb_weights_file, fairchem_task, lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom, settings, purpose, thoroughness)",
     "doc": "Run molecular dynamics and keep every nth step as a trajectory."
   },
@@ -1126,10 +1135,19 @@
   },
   {
     "kind": "function",
+    "name": "select_in_crossover_plane",
+    "qualname": "select_in_crossover_plane",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 1623,
+    "signature": "select_in_crossover_plane(exit_waves, aperture_radius_angstrom)",
+    "doc": "Pass only the direct beam in the crossover plane, for LACBED."
+  },
+  {
+    "kind": "function",
     "name": "select_trajectory_frames",
     "qualname": "select_trajectory_frames",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 789,
+    "source_lineno": 839,
     "signature": "select_trajectory_frames(structure, start, stop, every)",
     "doc": "Keep every nth frame of a trajectory, in order."
   },
@@ -1192,7 +1210,7 @@
     "name": "simulate_fast_stem",
     "qualname": "simulate_fast_stem",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1098,
+    "source_lineno": 1163,
     "signature": "simulate_fast_stem(structure, voltage_eV, aperture_mrad, defocus_angstrom, sampling_angstrom)",
     "doc": "Approximate a dark-field image in seconds: Fast-STEM."
   },
@@ -1210,7 +1228,7 @@
     "name": "simulation_steps",
     "qualname": "simulation_steps",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1664,
+    "source_lineno": 1930,
     "signature": "simulation_steps()",
     "doc": "Return what a catalog says about each step, by function name."
   },
@@ -1255,7 +1273,7 @@
     "name": "step_frontends",
     "qualname": "step_frontends",
     "path": "src/pyslice/step_frontends.py",
-    "source_lineno": 439,
+    "source_lineno": 494,
     "signature": "step_frontends()",
     "doc": "Return PySlice's panel declarations."
   },
@@ -1309,7 +1327,7 @@
     "name": "tem_image",
     "qualname": "tem_image",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1483,
+    "source_lineno": 1744,
     "signature": "tem_image(exit_waves, defocus_angstrom, spherical_aberration_mm, objective_aperture_mrad)",
     "doc": "Form the TEM image of a parallel beam through the objective lens."
   },
@@ -1390,7 +1408,7 @@
     "name": "vibrational_eels",
     "qualname": "vibrational_eels",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1600,
+    "source_lineno": 1861,
     "signature": "vibrational_eels(exit_waves, temperature_K, fold_gain_loss)",
     "doc": "Turn exit waves over time into vibrational EELS (the TACAW method)."
   },
@@ -1399,7 +1417,7 @@
     "name": "vibrational_eels_from_md",
     "qualname": "vibrational_eels_from_md",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 341,
+    "source_lineno": 415,
     "signature": "vibrational_eels_from_md()",
     "doc": "Build a structure -> molecular dynamics -> vibrational EELS."
   },
@@ -1429,5 +1447,14 @@
     "source_lineno": 16,
     "signature": "class WFData",
     "doc": "Wavefunction data with format: (probe_positions, frame, kx, ky, layer)."
+  },
+  {
+    "kind": "function",
+    "name": "widen_cell",
+    "qualname": "widen_cell",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 364,
+    "signature": "widen_cell(structure, smallest_width_angstrom)",
+    "doc": "Repeat a cell across the beam until it is wide enough for the probe."
   }
 ]

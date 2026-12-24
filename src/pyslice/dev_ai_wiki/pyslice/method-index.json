@@ -4878,7 +4878,7 @@
     "signature": "molecular_dynamics()",
     "doc": "Build structure -> repeat -> relax -> equilibrate -> molecular dynamics.",
     "source_path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 135,
+    "source_lineno": 144,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_factories.md",
     "wiki_lineno": 20,
     "wiki_method_lineno": null
@@ -4890,7 +4890,7 @@
     "signature": "multislice()",
     "doc": "Build atoms -> propagate -> images, diffraction and spectra.",
     "source_path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 233,
+    "source_lineno": 311,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_factories.md",
     "wiki_lineno": 25,
     "wiki_method_lineno": null
@@ -4902,7 +4902,7 @@
     "signature": "fast_stem()",
     "doc": "Build atoms -> Fast-STEM image.",
     "source_path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 306,
+    "source_lineno": 380,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_factories.md",
     "wiki_lineno": 30,
     "wiki_method_lineno": null
@@ -4914,7 +4914,7 @@
     "signature": "vibrational_eels_from_md()",
     "doc": "Build a structure -> molecular dynamics -> vibrational EELS.",
     "source_path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 341,
+    "source_lineno": 415,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_factories.md",
     "wiki_lineno": 35,
     "wiki_method_lineno": null
@@ -4933,12 +4933,24 @@
   },
   {
     "class": null,
+    "method": "widen_cell",
+    "kind": "method",
+    "signature": "widen_cell(structure, smallest_width_angstrom)",
+    "doc": "Repeat a cell across the beam until it is wide enough for the probe.",
+    "source_path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 364,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
+    "wiki_lineno": null,
+    "wiki_method_lineno": null
+  },
+  {
+    "class": null,
     "method": "relax_structure",
     "kind": "method",
     "signature": "relax_structure(structure, force_field, max_force_eV_per_angstrom, max_steps, optimizer, relax_cell, device, orb_precision, orb_weights_file, fairchem_task, lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom, settings, purpose, thoroughness)",
     "doc": "Move the atoms to the nearest energy minimum of a force field.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 364,
+    "source_lineno": 414,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 36,
     "wiki_method_lineno": null
@@ -4950,7 +4962,7 @@
     "signature": "equilibrate_structure(structure, force_field, temperature_K, timestep_fs, ensemble, friction_per_fs, min_steps, max_steps, check_interval, temperature_spread_K, temperature_offset_K, energy_spread, if_not_converged, pressure_bar, bulk_modulus_GPa, thermostat_time_fs, barostat_time_fs, seed, device, orb_precision, orb_weights_file, fairchem_task, lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom, settings, purpose, thoroughness)",
     "doc": "Bring a structure to a temperature and hold it until it is steady.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 481,
+    "source_lineno": 531,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 41,
     "wiki_method_lineno": null
@@ -4962,7 +4974,7 @@
     "signature": "run_molecular_dynamics(structure, force_field, temperature_K, timestep_fs, steps, save_every, ensemble, friction_per_fs, settling_steps, seed, device, orb_precision, orb_weights_file, fairchem_task, lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom, settings, purpose, thoroughness)",
     "doc": "Run molecular dynamics and keep every nth step as a trajectory.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 628,
+    "source_lineno": 678,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 46,
     "wiki_method_lineno": null
@@ -4974,7 +4986,7 @@
     "signature": "frozen_phonon_configurations(structure, count, rms_displacement_angstrom, seed)",
     "doc": "Displace every atom at random, several times: the frozen-phonon model.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 738,
+    "source_lineno": 788,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 51,
     "wiki_method_lineno": null
@@ -4986,7 +4998,7 @@
     "signature": "select_trajectory_frames(structure, start, stop, every)",
     "doc": "Keep every nth frame of a trajectory, in order.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 789,
+    "source_lineno": 839,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 56,
     "wiki_method_lineno": null
@@ -4995,10 +5007,10 @@
     "class": null,
     "method": "propagate_multislice",
     "kind": "method",
-    "signature": "propagate_multislice(structure, voltage_eV, aperture_mrad, defocus_angstrom, slice_thickness_angstrom, sampling_angstrom, scan_pixels, probe_window_angstrom, max_angle_mrad, method, preview_inner_mrad, preview_outer_mrad)",
+    "signature": "propagate_multislice(structure, voltage_eV, aperture_mrad, defocus_angstrom, slice_thickness_angstrom, sampling_angstrom, scan_pixels, probe_window_angstrom, max_angle_mrad, method, preview_inner_mrad, preview_outer_mrad, beam)",
     "doc": "Propagate the beam through every frame and keep the exit waves.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 909,
+    "source_lineno": 959,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 61,
     "wiki_method_lineno": null
@@ -5010,7 +5022,7 @@
     "signature": "simulate_fast_stem(structure, voltage_eV, aperture_mrad, defocus_angstrom, sampling_angstrom)",
     "doc": "Approximate a dark-field image in seconds: Fast-STEM.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1098,
+    "source_lineno": 1163,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 68,
     "wiki_method_lineno": null
@@ -5022,7 +5034,7 @@
     "signature": "annular_dark_field(exit_waves, inner_mrad, outer_mrad)",
     "doc": "Sum the exit waves' intensity over an annular detector: an ADF image.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1347,
+    "source_lineno": 1412,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 73,
     "wiki_method_lineno": null
@@ -5034,7 +5046,7 @@
     "signature": "diffraction_4dstem(exit_waves)",
     "doc": "Return the diffraction pattern at every probe position: 4D-STEM data.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1392,
+    "source_lineno": 1457,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 78,
     "wiki_method_lineno": null
@@ -5046,7 +5058,31 @@
     "signature": "diffraction_pattern(exit_waves)",
     "doc": "Return one diffraction pattern: the mean over the scan and the frames.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1423,
+    "source_lineno": 1488,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
+    "wiki_lineno": null,
+    "wiki_method_lineno": null
+  },
+  {
+    "class": null,
+    "method": "select_in_crossover_plane",
+    "kind": "method",
+    "signature": "select_in_crossover_plane(exit_waves, aperture_radius_angstrom)",
+    "doc": "Pass only the direct beam in the crossover plane, for LACBED.",
+    "source_path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 1623,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
+    "wiki_lineno": null,
+    "wiki_method_lineno": null
+  },
+  {
+    "class": null,
+    "method": "read_angles_in_crossover_plane",
+    "kind": "method",
+    "signature": "read_angles_in_crossover_plane(exit_waves)",
+    "doc": "Read scattering angles as positions in the crossover plane (Midgley).",
+    "source_path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 1669,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": null,
     "wiki_method_lineno": null
@@ -5058,7 +5094,7 @@
     "signature": "tem_image(exit_waves, defocus_angstrom, spherical_aberration_mm, objective_aperture_mrad)",
     "doc": "Form the TEM image of a parallel beam through the objective lens.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1483,
+    "source_lineno": 1744,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": null,
     "wiki_method_lineno": null
@@ -5070,7 +5106,7 @@
     "signature": "exit_wave(exit_waves)",
     "doc": "Return the exit waves in real space, as an ideal microscope would image them.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1563,
+    "source_lineno": 1824,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 83,
     "wiki_method_lineno": null
@@ -5082,7 +5118,7 @@
     "signature": "vibrational_eels(exit_waves, temperature_K, fold_gain_loss)",
     "doc": "Turn exit waves over time into vibrational EELS (the TACAW method).",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1600,
+    "source_lineno": 1861,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 88,
     "wiki_method_lineno": null
@@ -5094,7 +5130,7 @@
     "signature": "simulation_steps()",
     "doc": "Return what a catalog says about each step, by function name.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1664,
+    "source_lineno": 1930,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 93,
     "wiki_method_lineno": null
@@ -5838,7 +5874,7 @@
     "signature": "step_frontends()",
     "doc": "Return PySlice's panel declarations.",
     "source_path": "src/pyslice/step_frontends.py",
-    "source_lineno": 439,
+    "source_lineno": 494,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/step_frontends.md",
     "wiki_lineno": 17,
     "wiki_method_lineno": null

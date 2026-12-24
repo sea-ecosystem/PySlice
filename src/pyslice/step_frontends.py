@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Sequence, get_args
 
-from .pipeline_factories import ATOMS_FROZEN_PHONONS, ATOMS_TRAJECTORY
+from .pipeline_factories import ATOMS_FROZEN_PHONONS, ATOMS_TRAJECTORY, CALCULATION_FAST_STEM, CALCULATION_FULL
 from .pipeline_steps import ForceField
 
 _ORB_MODELS = tuple(name for name in get_args(ForceField) if name.startswith("orb-"))
@@ -275,6 +275,21 @@ def _multislice_plots() -> List[Dict[str, Any]]:
     ]
 
 
+def _fast_stem_plots() -> List[Dict[str, Any]]:
+    """Return the live image of Fast-STEM and its convergence.
+
+    Returns
+    -------
+    list[dict]
+        Two plots of the ``Fast-STEM`` alternative.
+    """
+    return [
+        {"title": "Fast-STEM image averaged so far", "node": CALCULATION_FAST_STEM, "phase": "fast_stem", "image": "image"},
+        _lines("Change of the Fast-STEM image with each frame", CALCULATION_FAST_STEM, "fast_stem", "%",
+               [("image_change", "Change")], x="frame"),
+    ]
+
+
 def _atoms_section() -> Dict[str, Any]:
     """Return the choice of static atoms, frozen phonons or MD frames.
 
@@ -285,7 +300,7 @@ def _atoms_section() -> Dict[str, Any]:
     """
     frozen, frames = ATOMS_FROZEN_PHONONS, ATOMS_TRAJECTORY
     return {"title": "Atoms", "inputs": [
-        _setting("atoms", "Atoms", help="Frozen phonons shake the atoms at random. MD frames move them as they really would."),
+        _setting("atoms", "Motion", help="Frozen phonons shake the atoms at random. MD frames move them as they really would."),
         _setting("count", "Configurations", node=frozen, minimum=1,
                  when=_only("atoms", frozen, reason="Only frozen phonons use this.")),
         _setting("rms_displacement_angstrom", "RMS displacement", "Å", node=frozen, minimum=0,
@@ -303,77 +318,95 @@ def _atoms_section() -> Dict[str, Any]:
     ]}
 
 
-def _fast_stem_panel() -> Dict[str, Any]:
-    """Return Fast-STEM, the second engine of the Multislice panel.
+#: The TEM or STEM switch of the Multislice panel.
+_BEAMS: Dict[str, Any] = {"binding": "beam", "section": "Beam", "choices": [
+    {"value": "tem", "label": "TEM", "help": "One parallel beam through the whole cell."},
+    {"value": "stem", "label": "STEM", "help": "A focused probe at every scan position."},
+]}
+
+#: What belongs to a scanned probe, to a parallel beam, and to the full calculation.
+_SCANNED = _only("beam", "stem", reason="A parallel beam is not scanned.")
+_PARALLEL = _only("beam", "tem", reason="Needs a parallel beam.")
+_FULL = _only("calculation", CALCULATION_FULL, reason="Fast-STEM makes one image, without detectors, scan or slices.")
+_EACH_PROBE = [*_SCANNED, *_FULL,
+               *_only("propagate_multislice.method", "multislice", reason="PRISM has no defocus and no probe window.")]
+_CROSSOVER = [*_SCANNED, *_FULL,
+              *_only("propagate_multislice.method", "multislice", reason="Needs a defocus, which PRISM does not support yet.")]
+_MOVING = _only("atoms", ATOMS_TRAJECTORY, reason="Needs MD frames in time order; frozen phonons have no time axis.")
+
+
+def _techniques() -> Dict[str, Any]:
+    """Return the ready-made settings of the Multislice panel.
+
+    Each sets the beam and the detectors a technique is known for, and leaves
+    the structure, the voltage and the pixel size to the operator.
 
     Returns
     -------
     dict
-        The declaration for :func:`pyslice.pipeline_factories.fast_stem`.
+        The ``templates`` of the declaration.
     """
-    step = "simulate_fast_stem"
-    return {
-        "target": "fast_stem", "kind": "run-panel", "title": "Fast-STEM", "panel": "Multislice", "order": 1,
-        "help": "An approximate dark-field image in seconds: the whole sample is one slice. It places columns well, but "
-                "brightness is only a guide, already for a single layer. It has no detector angles, channelling or "
-                "diffraction.",
-        "data": [{"binding": "structure", "label": "Structure or trajectory", "profile": "atomic-structure"}],
-        "sections": [
-            _atoms_section(),
-            {"title": "Beam", "inputs": [
-                _setting("voltage_eV", "Voltage", "eV", node=step, minimum=0),
-                _setting("aperture_mrad", "Convergence angle", "mrad", node=step, minimum=0),
-                _setting("defocus_angstrom", "Defocus", "Å", node=step, help="One focus for the whole thickness."),
-            ]},
-            {"title": "Image", "inputs": [
-                _setting("sampling_angstrom", "Pixel size", "Å", node=step, minimum=0,
-                         help="The image covers the whole cell."),
-            ]},
-        ],
-        "plots": [
-            {"title": "Image averaged so far", "node": step, "phase": "fast_stem", "image": "image"},
-            _lines("Change of the image with each frame", step, "fast_stem", "%", [("image_change", "Change")], x="frame"),
-        ],
+    focused = {"calculation": CALCULATION_FULL, "defocus_angstrom": 0.0, "widen_cell": False}
+    scan = {**focused, "propagate_multislice.scan_pixels": 16}
+    raised = {
+        "calculation": CALCULATION_FULL, "propagate_multislice.method": "multislice", "propagate_multislice.scan_pixels": 1,
+        "propagate_multislice.probe_window_angstrom": 0.0, "widen_cell": True,
     }
-
-
-#: The switch at the top of the Multislice panel.
-_MODES: Dict[str, Any] = {"binding": "mode", "choices": [
-    {"value": "tem", "label": "TEM", "help": "One parallel beam through the whole cell."},
-    {"value": "multislice", "label": "STEM", "help": "A focused probe at every scan position, each propagated by itself."},
-    {"value": "prism", "label": "PRISM", "help": "STEM from shared plane waves: the same answer, faster for many probe "
-                                                 "positions. It cannot use a defocus."},
-]}
-
-#: What belongs to a scanned probe, and what to a parallel beam.
-_SCANNED = _only("mode", "multislice", "prism", reason="A parallel beam is not scanned.")
-_PARALLEL = _only("mode", "tem", reason="Needs a parallel beam.")
+    midgley = {**raised, "aperture_mrad": 10.0, "defocus_angstrom": -1000.0, "widen_cell.smallest_width_angstrom": 80.0}
+    return {"label": "Technique", "section": "Beam", "choices": [
+        {"label": "ADF imaging", "view": "stem", "help": "An image from the electrons scattered to large angles.",
+         "values": {**scan, "aperture_mrad": 30.0, "adf": True, "adf_inner_mrad": 60.0, "adf_outer_mrad": 150.0}},
+        {"label": "4D-STEM", "view": "stem", "help": "A diffraction pattern at every probe position.",
+         "values": {**scan, "aperture_mrad": 20.0, "diffraction_4dstem": True}},
+        {"label": "LACBED", "view": "stem",
+         "help": "Large-angle convergent-beam diffraction: the probe is focused 2000 Å below the entrance surface, where an "
+                 "aperture passes the direct beam only.",
+         "values": {**raised, "aperture_mrad": 20.0, "defocus_angstrom": -2000.0, "widen_cell.smallest_width_angstrom": 100.0,
+                    "lacbed": True, "select_in_crossover_plane.aperture_radius_angstrom": 5.0}},
+        {"label": "Midgley", "view": "stem",
+         "help": "The sample sits 1000 Å above the focus, so that angles separate in the focal plane: fine angular "
+                 "resolution, no spatial resolution.",
+         "values": {**midgley, "midgley": True}},
+        {"label": "Midgley vibrational EELS", "view": "stem", "help": "Vibrational EELS against momentum. Needs MD frames.",
+         "values": {**midgley, "atoms": ATOMS_TRAJECTORY, "midgley_eels": True}},
+        {"label": "Vibrational EELS", "view": "stem", "help": "One focused probe on MD frames (TACAW).",
+         "values": {**focused, "propagate_multislice.scan_pixels": 1, "aperture_mrad": 30.0, "atoms": ATOMS_TRAJECTORY,
+                    "vibrational_eels": True}},
+        {"label": "High-resolution image", "view": "tem",
+         "help": "An uncorrected lens at 200 kV and Scherzer defocus: atoms are dark in a thin sample.",
+         "values": {"voltage_eV": 200_000.0, "widen_cell": False, "tem_image": True, "tem_image.defocus_angstrom": 600.0,
+                    "tem_image.spherical_aberration_mm": 1.0, "tem_image.objective_aperture_mrad": 0.0}},
+        {"label": "Diffraction", "view": "tem", "help": "The spot pattern of a parallel beam.",
+         "values": {"widen_cell": False, "diffraction_pattern": True}},
+        {"label": "Vibrational EELS", "view": "tem", "help": "A parallel beam on MD frames, against momentum (TACAW).",
+         "values": {"atoms": ATOMS_TRAJECTORY, "widen_cell": False, "vibrational_eels": True}},
+    ]}
 
 
 def _detector_sections() -> List[Dict[str, Any]]:
     """Return the detectors of the Multislice panel, one section each.
 
-    They share the group ``"Detectors"``, so a host lists them in one table that
+    They share the group ``"Detection"``, so a host lists them in one table that
     the operator adds to and removes from.
 
     Returns
     -------
     list[dict]
-        Up to three annular detectors and 4D-STEM for a scanned probe, the
-        image and the diffraction pattern for a parallel beam, and the exit
-        wave and vibrational EELS for both.
+        Up to three annular detectors, 4D-STEM, LACBED and the Midgley geometry
+        for a scanned probe, the image for a parallel beam, and the diffraction
+        pattern, the exit wave and vibrational EELS for both.
     """
     annulus = "Bright field from 0, annular bright field inside the convergence angle, dark field outside it."
     limits = (("inner", "Inner angle"), ("outer", "Outer angle"))
-    annular = [{"title": "ADF", "switch": "adf", "help": annulus, "when": _SCANNED, "inputs": [
+    annular = [{"title": "ADF", "switch": "adf", "help": annulus, "when": [*_SCANNED, *_FULL], "inputs": [
         _setting(f"adf_{side}_mrad", label, "mrad", minimum=0) for side, label in limits]}]
-    annular += [{"title": "ADF", "switch": f"adf_{number}", "help": annulus, "when": _SCANNED, "inputs": [
+    annular += [{"title": "ADF", "switch": f"adf_{number}", "help": annulus, "when": [*_SCANNED, *_FULL], "inputs": [
         _setting(f"{side}_mrad", label, "mrad", node=f"annular_dark_field_{number}", minimum=0) for side, label in limits
     ]} for number in (2, 3)]
     detectors = [
         *annular,
         {"title": "4D-STEM", "switch": "diffraction_4dstem", "help": "A diffraction pattern at every probe position.",
-         "when": _SCANNED, "inputs": []},
+         "when": [*_SCANNED, *_FULL], "inputs": []},
         {"title": "Image", "switch": "tem_image", "help": "The TEM image through the objective lens.", "when": _PARALLEL,
          "inputs": [
              _setting("defocus_angstrom", "Defocus", "Å", node="tem_image",
@@ -384,17 +417,27 @@ def _detector_sections() -> List[Dict[str, Any]]:
          ]},
         {"title": "Diffraction", "switch": "diffraction_pattern", "help": "The electron diffraction pattern.",
          "when": _PARALLEL, "inputs": []},
-        {"title": "Exit wave", "switch": "exit_wave", "help": "The complex wave leaving the sample.", "inputs": []},
-        {"title": "Vibrational EELS (TACAW)", "switch": "vibrational_eels",
-         "help": "Fourier transforms the exit waves along time.",
-         "when": _only("atoms", ATOMS_TRAJECTORY, reason="Needs MD frames in time order; frozen phonons have no time axis."),
-         "inputs": [
-             _setting("temperature_K", "Bose correction temperature", "K", node="vibrational_eels", minimum=0,
-                      help="0 leaves the classical intensities."),
-             _setting("fold_gain_loss", "Fold gain onto loss", node="vibrational_eels"),
+        {"title": "LACBED", "switch": "lacbed", "when": _CROSSOVER,
+         "help": "The pattern of the direct beam alone, for angles wider than the Bragg angle.", "inputs": [
+             _setting("aperture_radius_angstrom", "Aperture radius at the crossover", "Å", node="select_in_crossover_plane",
+                      minimum=0, help="Smaller than the spacing of the foci there: the Bragg angle times the defocus."),
          ]},
+        {"title": "Midgley pattern", "switch": "midgley", "when": _CROSSOVER, "inputs": [],
+         "help": "Diffraction read as positions in the plane where the probe focuses, below the sample."},
+        {"title": "Exit wave", "switch": "exit_wave", "help": "The complex wave leaving the sample.", "when": _FULL,
+         "inputs": []},
+        *({"title": title, "switch": switch, "help": text, "when": [*needs, *_MOVING], "inputs": [
+            _setting("temperature_K", "Bose correction temperature", "K", node=node, minimum=0,
+                     help="0 leaves the classical intensities."),
+            _setting("fold_gain_loss", "Fold gain onto loss", node=node),
+        ]} for title, switch, node, needs, text in (
+            ("Vibrational EELS (TACAW)", "vibrational_eels", "vibrational_eels_transform", _FULL,
+             "Fourier transforms the exit waves along time."),
+            ("Midgley vibrational EELS", "midgley_eels", "midgley_eels_transform", _CROSSOVER,
+             "The same, with angles read in the plane where the probe focuses."),
+        )),
     ]
-    return [{**detector, "group": "Detectors"} for detector in detectors]
+    return [{**detector, "group": "Detection"} for detector in detectors]
 
 
 def _multislice_panel() -> Dict[str, Any]:
@@ -405,34 +448,46 @@ def _multislice_panel() -> Dict[str, Any]:
     dict
         The declaration for :func:`pyslice.pipeline_factories.multislice`.
     """
-    propagate = "propagate_multislice"
+    propagate, atoms = "propagate_multislice", _atoms_section()
     return {
         "target": "multislice", "kind": "run-panel", "title": "Multislice", "panel": "Multislice", "order": 0,
         "help": "Sends the electron beam through the atoms slice by slice, and measures what comes out.",
-        "views": _MODES,
-        "data": [{"binding": "structure", "label": "Structure or trajectory", "profile": "atomic-structure"}],
+        "views": _BEAMS,
+        "templates": _techniques(),
+        "data": [{"binding": "structure", "label": "Structure or trajectory", "profile": "atomic-structure", "section": "Atoms"}],
         "sections": [
-            _atoms_section(),
+            {**atoms, "inputs": [
+                *atoms["inputs"],
+                _setting("widen_cell", "Repeat the cell sideways",
+                         help="A defocused probe is wide, and overlaps its neighbours in a narrower cell."),
+                _setting("smallest_width_angstrom", "Smallest width", "Å", node="widen_cell", minimum=1,
+                         when=[{"binding": "widen_cell", "values": [True]}]),
+                _setting("slice_thickness_angstrom", "Slice thickness", "Å", node=propagate, minimum=0, when=_FULL),
+            ]},
             {"title": "Beam", "inputs": [
-                _setting("voltage_eV", "Voltage", "eV", node=propagate, minimum=0),
-                _setting("aperture_mrad", "Convergence angle", "mrad", node=propagate, minimum=0, when=_SCANNED),
-                _setting("defocus_angstrom", "Defocus", "Å", node=propagate,
-                         when=_only("mode", "multislice", reason="PRISM does not support defocus yet.")),
-                _setting("scan_pixels", "Probe positions per side", node=propagate, minimum=1, when=_SCANNED),
-            ]},
-            {"title": "Grid", "inputs": [
-                _setting("sampling_angstrom", "Pixel size of the wave", "Å", node=propagate, minimum=0),
-                _setting("slice_thickness_angstrom", "Slice thickness", "Å", node=propagate, minimum=0),
-            ]},
-            {"title": "Speed and memory", "advanced": True, "inputs": [
-                _setting("max_angle_mrad", "Largest angle kept", "mrad", node=propagate, minimum=0, help="0 keeps every angle."),
+                _setting("calculation", "Calculation", when=_SCANNED,
+                         help="Fast-STEM makes an approximate dark-field image in seconds: the whole sample is one slice, so "
+                              "brightness is only a guide."),
+                _setting("method", "Method", node=propagate, when=[*_SCANNED, *_FULL],
+                         help="PRISM gives the same answer from shared plane waves: faster for many probe positions."),
+                _setting("voltage_eV", "Voltage", "eV", minimum=0),
+                _setting("aperture_mrad", "Convergence angle", "mrad", minimum=0, when=_SCANNED),
+                _setting("defocus_angstrom", "Defocus", "Å", help="Negative focuses below the entrance surface.", when=[
+                    *_SCANNED, *_only("propagate_multislice.method", "multislice", reason="PRISM does not support defocus yet."),
+                ]),
+                _setting("scan_pixels", "Probe positions per side", node=propagate, minimum=1, when=[*_SCANNED, *_FULL]),
                 _setting("probe_window_angstrom", "Probe window", "Å", node=propagate, minimum=0,
-                         help="0 propagates each probe through the whole cell.",
-                         when=_only("mode", "multislice", reason="Only a probe that is propagated by itself has a window.")),
+                         help="0 propagates each probe through the whole cell.", when=_EACH_PROBE),
+            ]},
+            {"title": "Detection", "inputs": [
+                _setting("sampling_angstrom", "Pixel size of the wave", "Å", minimum=0,
+                         help="Sets the largest angle that can be measured."),
+                _setting("max_angle_mrad", "Largest angle kept", "mrad", node=propagate, minimum=0,
+                         help="0 keeps every angle. A smaller one saves memory.", when=_FULL),
             ]},
             *_detector_sections(),
         ],
-        "plots": _multislice_plots(),
+        "plots": [*_multislice_plots(), *_fast_stem_plots()],
     }
 
 
@@ -444,8 +499,7 @@ def step_frontends() -> List[Dict[str, Any]]:
     Returns
     -------
     list[dict]
-        The Molecular dynamics and Multislice panels, Fast-STEM inside the
-        Multislice panel, and the one-run
+        The Molecular dynamics and Multislice panels, and the one-run
         vibrational EELS calculation inside the Molecular dynamics panel.
 
     See Also
@@ -455,7 +509,7 @@ def step_frontends() -> List[Dict[str, Any]]:
     Examples
     --------
     >>> [entry["target"] for entry in step_frontends()]
-    ['molecular_dynamics', 'multislice', 'fast_stem', 'vibrational_eels_from_md']
+    ['molecular_dynamics', 'multislice', 'vibrational_eels_from_md']
     """
     structure = [{"binding": "structure", "label": "Structure", "profile": "atomic-structure"}]
     dynamics = [*_force_field_sections(), *_dynamics_sections()]
@@ -472,7 +526,6 @@ def step_frontends() -> List[Dict[str, Any]]:
             "plots": _dynamics_plots(),
         },
         _multislice_panel(),
-        _fast_stem_panel(),
         {
             "target": "vibrational_eels_from_md", "kind": "run-panel", "title": "Vibrational EELS in one run",
             "panel": "Molecular dynamics", "order": 1,

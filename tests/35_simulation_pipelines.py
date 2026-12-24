@@ -179,23 +179,125 @@ def test_molecular_dynamics_pipeline_runs_after_a_round_trip_and_switches_off(ar
     ({"atoms": "MD trajectory", "diffraction_4dstem": True, "vibrational_eels": True},
      ["ADF 30 to 45 mrad", "4D-STEM", "Vibrational EELS", "sum"]),
     ({"adf_2": True, "adf_3": True}, ["ADF 30 to 45 mrad", "ADF 0 to 15 mrad", "ADF 15 to 30 mrad"]),
-    ({"mode": "tem", "adf": False, "tem_image": True, "diffraction_pattern": True}, ["TEM image", "Diffraction"]),
+    ({"calculation": "Fast-STEM", "adf": False}, ["simulate_fast_stem"]),
+    ({"atoms": "MD trajectory", "adf": False, "beam": "tem", "vibrational_eels": True}, ["Vibrational EELS", "sum"]),
+    ({"beam": "tem", "adf": False, "tem_image": True, "diffraction_pattern": True}, ["TEM image", "Diffraction"]),
 ])
 def test_multislice_pipeline_returns_only_what_is_switched_on(trajectory, choices, names):
     choices = dict(choices)
     pipeline = pipeline_factories.multislice()
-    pipeline.parameters = {"adf_inner_mrad": 30.0, "adf_outer_mrad": 45.0, "mode": choices.pop("mode", "multislice")}
-    _set(pipeline, "propagate_multislice", voltage_eV=1e5, sampling_angstrom=0.15, slice_thickness_angstrom=2.0, scan_pixels=1)
+    pipeline.parameters = {**pipeline.parameters, "adf_inner_mrad": 30.0, "adf_outer_mrad": 45.0, "beam": choices.pop("beam", "stem"),
+                           "voltage_eV": 1e5, "sampling_angstrom": 0.15}
+    _set(pipeline, "propagate_multislice", slice_thickness_angstrom=2.0, scan_pixels=1)
     _set(pipeline, "frozen phonons", count=2)
     results = pipeline.execute({"structure": trajectory, **choices})
     results = results if isinstance(results, list) else [results]
     assert [result.name.split(" of ")[0] for result in results] == names
 
 
+def _raised(structure, **settings):
+    """Return the exit waves of a probe focused below the sample."""
+    return steps.propagate_multislice(structure, **{
+        "scan_pixels": 1, "voltage_eV": 2e5, "sampling_angstrom": 0.15, "slice_thickness_angstrom": 2.0, "aperture_mrad": 10.0,
+        "defocus_angstrom": -1000.0, **settings,
+    })
+
+
+@pytest.fixture(scope="module")
+def wide_argon():
+    """Return a sheet of argon wide enough for a raised probe."""
+    return Loader(atoms=bulk("Ar", "fcc", a=5.0, cubic=True) * (8, 8, 1)).load().sea
+
+
+def test_the_midgley_geometry_puts_each_bragg_angle_at_its_own_place(wide_argon):
+    waves = _raised(wide_argon)
+    pattern = steps.diffraction_pattern(steps.read_angles_in_crossover_plane(waves))
+    assert pattern.name.startswith("Midgley pattern")
+    kx, ky = (np.asarray(axis.values) for axis in pattern.dimensions)
+    centre = np.unravel_index(np.argmax(pattern.data), pattern.data.shape)
+    assert abs(kx[centre[0]]) < 0.02 and abs(ky[centre[1]]) < 0.02
+    # The (200) spot at 2/a = 0.4 1/Å, against the empty place halfway to it.
+    row = np.asarray(pattern.data)[:, centre[1]]
+    near = np.abs(kx - 0.4) < 0.08
+    assert kx[near][np.argmax(row[near])] == pytest.approx(0.4, abs=0.03)
+    assert row[near].max() > 1.5 * row[np.abs(kx - 0.27) < 0.03].max()
+    assert np.sum(pattern.data) == pytest.approx(np.sum(steps.diffraction_pattern(waves).data), rel=1e-3)
+
+
+def test_a_lacbed_aperture_passes_the_direct_beam_only(wide_argon):
+    waves = _raised(wide_argon)
+    whole = steps.diffraction_pattern(waves)
+    passed = steps.diffraction_pattern(steps.select_in_crossover_plane(waves, aperture_radius_angstrom=5.0))
+    assert passed.name.startswith("LACBED pattern")
+    # The first Bragg focus is 10 Å away: 0.4 1/Å times the wavelength times 1000 Å.
+    beams = steps.select_in_crossover_plane(waves, aperture_radius_angstrom=5.0)
+    focused = np.fft.fftshift(np.abs(np.fft.ifft2(np.fft.ifftshift(np.asarray(beams.data)[0, 0, 0]))) ** 2)
+    pixel = 1 / (len(whole.dimensions[0]) * (whole.dimensions[0].values[1] - whole.dimensions[0].values[0]))
+    x, y = (pixel * (np.arange(size) - size // 2) for size in focused.shape)
+    assert focused[np.hypot(x[:, None], y[None, :]) > 5.0 + pixel].sum() < 1e-6 * focused.sum()
+    assert 0.5 * whole.data.sum() < passed.data.sum() < whole.data.sum()
+    open_aperture = steps.diffraction_pattern(steps.select_in_crossover_plane(waves, aperture_radius_angstrom=1000.0))
+    np.testing.assert_allclose(open_aperture.data, whole.data, atol=1e-6 * whole.data.max())
+
+
+def test_a_scan_does_not_move_the_crossover_plane(wide_argon):
+    waves = _raised(wide_argon, scan_pixels=2)
+    each = np.asarray(steps.annular_dark_field(steps.read_angles_in_crossover_plane(waves), 0.0, 3.0).data)
+    np.testing.assert_allclose(each, each.mean(), rtol=0.05)
+
+
+@pytest.mark.parametrize("settings", [{"defocus_angstrom": 0.0}, {"defocus_angstrom": 1000.0}, {"beam": "tem"}])
+def test_the_crossover_must_be_below_the_sample(argon, settings):
+    with pytest.raises(ValueError, match="focused below the sample"):
+        steps.read_angles_in_crossover_plane(_raised(argon, **settings))
+
+
+def test_widening_repeats_across_the_beam_and_keeps_the_frames(trajectory):
+    widened = steps.widen_cell(trajectory, smallest_width_angstrom=12.0)
+    before, after = (atomic_structure_to_trajectory(item) for item in (trajectory, widened))
+    assert after.n_frames == before.n_frames
+    assert after.box_matrix[2, 2] == pytest.approx(before.box_matrix[2, 2])
+    assert min(after.box_matrix[0, 0], after.box_matrix[1, 1]) >= 12.0
+    assert steps.widen_cell(trajectory, smallest_width_angstrom=1.0) is trajectory
+
+
+def test_a_probe_wider_than_the_cell_is_reported(argon):
+    reports = []
+    previous = eco.set_readings_handler(reports.append)
+    try:
+        _raised(argon)
+    finally:
+        eco.set_readings_handler(previous)
+    assert any("overlaps its neighbours" in (report.get("message") or "") for report in reports)
+
+
+def test_every_technique_runs_on_what_its_panel_offers():
+    templates = _panels()["multislice"]["templates"]["choices"]
+    assert [(entry["view"], entry["label"]) for entry in templates][:3] == [
+        ("stem", "ADF imaging"), ("stem", "4D-STEM"), ("stem", "LACBED"),
+    ]
+    switches = {section["switch"]: section for section in _panels()["multislice"]["sections"] if section["group"]}
+    for entry in templates:
+        on = [name for name, value in entry["values"].items() if name in switches and value is True]
+        assert on, entry["label"]
+        for name in on:
+            for condition in switches[name]["when"]:
+                value = entry["view"] if condition["binding"] == "beam" else entry["values"].get(condition["binding"])
+                assert value is None or value in condition["values"], (entry["label"], condition)
+
+
+def test_vibrational_eels_of_a_parallel_beam_and_in_the_midgley_geometry(trajectory):
+    parallel = steps.vibrational_eels(_parallel(trajectory))
+    assert [axis.name for axis in parallel.dimensions] == ["frequency", "kx", "ky"]
+    assert np.asarray(parallel.data).max() > 0
+    momentum = steps.vibrational_eels(steps.read_angles_in_crossover_plane(_raised(trajectory)))
+    assert momentum.name.startswith("Midgley vibrational EELS")
+
+
 def _parallel(structure, **settings):
     """Return the exit waves of a parallel beam."""
     return steps.propagate_multislice(
-        structure, method="tem", scan_pixels=4, voltage_eV=2e5, sampling_angstrom=0.15, slice_thickness_angstrom=2.0, **settings,
+        structure, beam="tem", scan_pixels=4, voltage_eV=2e5, sampling_angstrom=0.15, slice_thickness_angstrom=2.0, **settings,
     )
 
 
@@ -208,7 +310,7 @@ def test_tem_is_one_beam_whatever_the_probe_settings_say(argon):
         eco.set_readings_handler(previous)
     record = waves.metadata.Simulation
     assert waves.data.shape[:3] == (1, 1, 1)
-    assert (record.method, record.aperture_mrad, record.defocus_angstrom, record.probe_window_angstrom) == ("tem", 0, 0, 0)
+    assert (record.beam, record.aperture_mrad, record.defocus_angstrom, record.probe_window_angstrom) == ("tem", 0, 0, 0)
     image = steps.tem_image(waves)
     assert [(axis.name, axis.units) for axis in image.dimensions] == [("x", "Å"), ("y", "Å")]
     assert np.mean(image.data) == pytest.approx(1.0, abs=0.02)  # the beam's own intensity
@@ -255,7 +357,7 @@ def _panels():
 
 def test_every_panel_setting_exists_in_the_pipeline_it_runs():
     panels = _panels()
-    assert set(panels) == {"molecular_dynamics", "multislice", "fast_stem", "vibrational_eels_from_md"}
+    assert set(panels) == {"molecular_dynamics", "multislice", "vibrational_eels_from_md"}
     for target, panel in panels.items():
         pipeline = getattr(pipeline_factories, target)()
         bindings = set(pipeline._input_binding_names()) | set(pipeline.parameters)

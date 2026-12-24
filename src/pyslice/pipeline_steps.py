@@ -361,6 +361,56 @@ def repeat_small_cell(
     return _derived_structure(repeated, structure, "repeat_small_cell", record)
 
 
+def widen_cell(structure: Any, smallest_width_angstrom: float = 80.0) -> Any:
+    """Repeat a cell across the beam until it is wide enough for the probe.
+
+    A defocused probe lights a wide area, and in a cell narrower than that it
+    overlaps its own periodic copies. The thickness is left alone, and every
+    frame is kept.
+
+    Parameters
+    ----------
+    structure : SignalCollection
+        A marked ``atomic-structure`` collection.
+    smallest_width_angstrom : float, optional
+        Width both sides across the beam must reach, by default 80 Å.
+
+    Returns
+    -------
+    SignalCollection
+        The wider structure, or ``structure`` itself when it is wide enough.
+
+    Raises
+    ------
+    ValueError
+        If the width is not positive or the structure is invalid.
+
+    See Also
+    --------
+    repeat_small_cell : Repeats a cell for molecular dynamics.
+
+    Notes
+    -----
+    Every copy of an MD frame moves the same way. Widen before frozen phonons,
+    so that each copy is shaken by itself.
+    """
+    from .data.atomic_structure import atomic_structure_to_trajectory
+
+    if smallest_width_angstrom <= 0:
+        raise ValueError("smallest_width_angstrom must be positive.")
+    trajectory = atomic_structure_to_trajectory(structure)
+    heights = 1.0 / np.linalg.norm(np.linalg.inv(np.asarray(trajectory.box_matrix, dtype=float)), axis=0)
+    repeats = tuple(max(1, int(np.ceil(smallest_width_angstrom / height - 1e-6))) for height in heights[:2])
+    if repeats == (1, 1):
+        return structure
+    widened = trajectory.tile_positions((*repeats, 1))
+    seashell.report_readings(phase="settings", message=(
+        f"Repeated the cell {repeats[0]} x {repeats[1]} times across the beam: {widened.n_atoms} atoms."
+    ))
+    record = {"repeats": [*repeats, 1], "smallest_width_angstrom": float(smallest_width_angstrom)}
+    return _derived_structure(widened, structure, "widen_cell", record)
+
+
 def relax_structure(
     structure: Any,
     force_field: ForceField = "orb-v3-direct-inf-omat",
@@ -916,9 +966,10 @@ def propagate_multislice(
     scan_pixels: int = 8,
     probe_window_angstrom: float = 0.0,
     max_angle_mrad: float = 0.0,
-    method: Literal["multislice", "prism", "tem"] = "multislice",
+    method: Literal["multislice", "prism"] = "multislice",
     preview_inner_mrad: float = 60.0,
     preview_outer_mrad: float = 150.0,
+    beam: Literal["stem", "tem"] = "stem",
 ) -> Any:
     """Propagate the beam through every frame and keep the exit waves.
 
@@ -952,17 +1003,19 @@ def propagate_multislice(
     max_angle_mrad : float, optional
         Keep the wave only to this angle, to save memory. ``0``, the default,
         keeps everything.
-    method : {"multislice", "prism", "tem"}, optional
-        STEM by propagating each probe (default), or by propagating every
-        plane wave of the aperture once and assembling the probes from them
-        (PRISM). The answer is the same; PRISM is faster when the scan has
-        more positions than the aperture has plane waves. ``"tem"`` sends one
-        parallel beam through the whole cell: the convergence angle, defocus,
-        scan and probe window belong to a probe and are not used.
+    method : {"multislice", "prism"}, optional
+        Propagate each probe (default), or propagate every plane wave of the
+        aperture once and assemble the probes from them (PRISM). The answer is
+        the same; PRISM is faster when the scan has more positions than the
+        aperture has plane waves.
     preview_inner_mrad, preview_outer_mrad : float, optional
         Annulus of the image reported while the run goes on. It changes
         nothing in the result; an outer angle of 0 turns it off. An annulus
         beyond the angles kept is reported as a message when the run starts.
+    beam : {"stem", "tem"}, optional
+        A focused probe that is scanned (default), or one parallel beam through
+        the whole cell. The convergence angle, defocus, scan, probe window and
+        ``method`` belong to a probe and are not used with ``"tem"``.
 
     Returns
     -------
@@ -992,14 +1045,25 @@ def propagate_multislice(
         raise ValueError("Voltage, slice thickness and sampling must be positive.")
     if min(aperture_mrad, probe_window_angstrom, max_angle_mrad) < 0:
         raise ValueError("Aperture, probe window and max_angle_mrad must not be negative.")
-    prism = method == "prism"
-    if method == "tem":
+    if beam not in ("stem", "tem"):
+        raise ValueError(f"beam must be 'stem' or 'tem'; got {beam!r}.")
+    if beam == "tem":
         aperture_mrad = defocus_angstrom = probe_window_angstrom = 0.0
+        method = "multislice"
+    prism = method == "prism"
     if prism and aperture_mrad == 0:
         raise ValueError("PRISM needs a convergent beam: set aperture_mrad above 0, or use method='multislice'.")
     trajectory, transformed = orthogonalize_trajectory(atomic_structure_to_trajectory(structure))
     scan_pixels = int(scan_pixels) if aperture_mrad > 0 else 1
     probe_xs, probe_ys = centered_scan_grid(trajectory.box_matrix, scan_pixels)
+    illuminated = 2e-3 * aperture_mrad * abs(defocus_angstrom)
+    narrowest = float(min(trajectory.box_matrix[0, 0], trajectory.box_matrix[1, 1]))
+    if illuminated > narrowest:
+        # The cell repeats, so a wider probe overlaps its own copies.
+        seashell.report_readings(message=(
+            f"The defocused probe is {illuminated:.0f} Å wide and the cell only {narrowest:.0f} Å: it overlaps its "
+            "neighbours. Repeat the cell sideways until it is wider, or defocus less."
+        ))
     limit = _angle_limit_mrad(voltage_eV, sampling_angstrom)
     largest = min(limit, max_angle_mrad) if max_angle_mrad else limit
     preview = scan_pixels > 1 and 0 <= preview_inner_mrad < min(preview_outer_mrad, 0.9 * largest)
@@ -1055,6 +1119,7 @@ def propagate_multislice(
         xs, ys = np.asarray(waves.xs), np.asarray(waves.ys)
         kxs, kys, times = np.asarray(waves.kxs, dtype=float), np.asarray(waves.kys, dtype=float), waves.time
     simulation = {
+        "beam": beam,
         "method": method,
         "voltage_eV": float(voltage_eV),
         "aperture_mrad": float(aperture_mrad),
@@ -1451,9 +1516,205 @@ def diffraction_pattern(exit_waves: Any) -> Any:
     frames = data.shape[2]
     pattern = sum(np.mean(np.abs(data[:, :, frame]) ** 2, axis=(0, 1)) for frame in range(frames)) / frames
     return _measured_signal(
-        pattern, exit_waves, "Diffraction", "Diffraction pattern", "Diffraction",
+        pattern, exit_waves, _result_name(exit_waves, "Diffraction", "pattern"),
+        _result_name(exit_waves, "Diffraction pattern", "pattern"), "Diffraction",
         _scattering_axes(waves.kxs, waves.kys), 0, {"frame_reduction": "mean", "scan_reduction": "mean"},
     )
+
+
+def _in_crossover_plane(exit_waves: Any) -> Tuple[np.ndarray, Any, float]:
+    """Propagate waves of a defocused probe to its crossover below the sample.
+
+    Parameters
+    ----------
+    exit_waves : Signal
+        The result of :func:`propagate_multislice` with a negative defocus.
+
+    Returns
+    -------
+    tuple[numpy.ndarray, WFData, float]
+        The waves over the scattering vector in that plane, each with its own
+        probe position moved to the origin; the waves as read, for their axes;
+        and the distance in Å from the middle of the sample to the plane.
+
+    Raises
+    ------
+    ValueError
+        If the beam is parallel, or its crossover is not below the sample.
+    """
+    waves = _read_exit_waves(exit_waves)
+    simulation = exit_waves.metadata.Simulation
+    crossover, thickness = -float(simulation.defocus_angstrom), float(simulation.thickness_angstrom)
+    if float(simulation.aperture_mrad) == 0 or crossover <= thickness:
+        raise ValueError(
+            "This needs a convergent probe focused below the sample: set a defocus more negative than "
+            f"-{thickness:.0f} Å, the thickness; it is {-crossover:g} Å."
+        )
+    waves.propagate_free_space(crossover - thickness)
+    shape = np.asarray(exit_waves.data).shape
+    # WFData stores x fastest; the Signal has x first.
+    data = np.asarray(_to_numpy(waves.array))[..., -1].reshape(shape[1], shape[0], *shape[2:]).swapaxes(0, 1)
+    kxs, kys = np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys))
+    to_origin = (
+        np.exp(2j * np.pi * np.outer(waves.probe_xs, kxs))[:, None, None, :, None]
+        * np.exp(2j * np.pi * np.outer(waves.probe_ys, kys))[None, :, None, None, :]
+    )
+    return data * to_origin, waves, crossover - thickness / 2
+
+
+def _like_exit_waves(data: np.ndarray, exit_waves: Any, plane: str, kxs: np.ndarray, kys: np.ndarray, record: Dict[str, Any]) -> Any:
+    """Return changed exit waves as a Signal the measuring steps read.
+
+    Parameters
+    ----------
+    data : numpy.ndarray
+        Complex waves with the axes of ``exit_waves``.
+    exit_waves : Signal
+        The waves they were made from; their scan, frames and settings are kept.
+    plane : str
+        What a measurement of them is called, such as ``"LACBED"``.
+    kxs, kys : numpy.ndarray
+        Their scattering vectors in 1/Å.
+    record : dict[str, Any]
+        This step's own settings, kept beside the simulation's.
+
+    Returns
+    -------
+    Signal
+        The waves.
+    """
+    Dimension = seashell.Dimension
+    return seashell.Signal(
+        data,
+        name=f"{plane} waves",
+        dimensions=seashell.Dimensions(
+            [*list(exit_waves.dimensions)[:3], *_scattering_axes(kxs, kys)], nav_dimensions=[0, 1, 2], det_dimensions=[3, 4],
+        ),
+        signal_quantities=seashell.SignalQuantities([Dimension(name="amplitude", units="a.u.")]),
+        signal_type="Wavefunction",
+        metadata=seashell.Metadata({
+            "General": {"title": f"{plane} waves", "signal_type": "Wavefunction"},
+            "Simulation": {**exit_waves.metadata.Simulation.to_dict(), "plane": plane, **record},
+        }),
+    )
+
+
+def _result_name(exit_waves: Any, usual: str, special: str) -> str:
+    """Return what a measurement is called: by its geometry when it has one.
+
+    Parameters
+    ----------
+    exit_waves : Signal
+        The waves measured.
+    usual : str
+        Its name from ordinary exit waves.
+    special : str
+        What follows the geometry's name otherwise.
+
+    Returns
+    -------
+    str
+        Such as ``"Diffraction"`` or ``"LACBED pattern"``.
+    """
+    plane = exit_waves.metadata.Simulation.to_dict().get("plane")
+    return f"{plane} {special}" if plane else usual
+
+
+def select_in_crossover_plane(exit_waves: Any, aperture_radius_angstrom: float = 3.0) -> Any:
+    """Pass only the direct beam in the crossover plane, for LACBED.
+
+    A probe focused below the sample gives every diffracted beam its own focus
+    in the crossover plane. A small aperture there keeps the direct beam alone,
+    so its pattern can be wider than the Bragg angle without discs overlapping.
+
+    Parameters
+    ----------
+    exit_waves : Signal
+        The result of :func:`propagate_multislice` with a convergent probe and
+        a defocus more negative than the thickness.
+    aperture_radius_angstrom : float, optional
+        Radius of the aperture in that plane in Å, by default 3. It must be
+        smaller than the Bragg angle times the distance to the plane.
+
+    Returns
+    -------
+    Signal
+        Waves past the aperture, with the axes of ``exit_waves``.
+
+    Raises
+    ------
+    ValueError
+        If the radius is not positive, or the crossover is not below the
+        sample.
+
+    See Also
+    --------
+    diffraction_pattern : Makes the LACBED pattern of them.
+    read_angles_in_crossover_plane : Records that plane itself.
+    """
+    if aperture_radius_angstrom <= 0:
+        raise ValueError("aperture_radius_angstrom must be positive.")
+    data, waves, _ = _in_crossover_plane(exit_waves)
+    kxs, kys = np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys))
+    xs, ys = (np.fft.fftfreq(len(k), k[1] - k[0]) for k in (kxs, kys))
+    open_area = np.hypot(xs[:, None], ys[None, :]) <= aperture_radius_angstrom
+    axes = (-2, -1)
+    plane = np.fft.ifft2(np.fft.ifftshift(data, axes=axes), axes=axes) * open_area
+    return _like_exit_waves(
+        np.fft.fftshift(np.fft.fft2(plane, axes=axes), axes=axes), exit_waves, "LACBED", kxs, kys,
+        {"crossover_aperture_angstrom": float(aperture_radius_angstrom)},
+    )
+
+
+def read_angles_in_crossover_plane(exit_waves: Any) -> Any:
+    """Read scattering angles as positions in the crossover plane (Midgley).
+
+    With the sample raised above the probe's focus, electrons scattered by an
+    angle come to their own focus in that plane, displaced by the angle times
+    the distance. A detector there separates angles finer than the convergence
+    angle, at the cost of all spatial resolution.
+
+    Parameters
+    ----------
+    exit_waves : Signal
+        The result of :func:`propagate_multislice` with a convergent probe and
+        a defocus more negative than the thickness.
+
+    Returns
+    -------
+    Signal
+        Waves in the crossover plane, with positions given as the scattering
+        vector (kx, ky in 1/Å) that focuses there.
+
+    Raises
+    ------
+    ValueError
+        If the beam is parallel or the crossover is not below the sample.
+
+    See Also
+    --------
+    diffraction_pattern : The intensity in that plane.
+    vibrational_eels : Momentum-resolved vibrational EELS from it.
+
+    Notes
+    -----
+    The angular resolution is about 0.61 times the wavelength over the
+    convergence angle, over the distance to the plane. The distance counts from
+    the middle of the sample. The widest angle is half the cell's width over
+    that distance; larger ones wrap around.
+    """
+    from .multislice.multislice import wavelength
+
+    data, waves, distance = _in_crossover_plane(exit_waves)
+    axes = (-2, -1)
+    count = data.shape[-2] * data.shape[-1]
+    plane = np.fft.fftshift(np.fft.ifft2(np.fft.ifftshift(data, axes=axes), axes=axes), axes=axes) * np.sqrt(count)
+    per_angstrom = 1.0 / (float(wavelength(float(exit_waves.metadata.Simulation.voltage_eV), waves._backend)) * distance)
+    kxs, kys = (
+        np.fft.fftshift(np.fft.fftfreq(len(k), k[1] - k[0])) * per_angstrom
+        for k in (np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys)))
+    )
+    return _like_exit_waves(plane, exit_waves, "Midgley", kxs, kys, {"sample_to_crossover_angstrom": distance})
 
 
 def _in_real_space(waves: np.ndarray, exit_waves: Any) -> Tuple[np.ndarray, list]:
@@ -1495,7 +1756,7 @@ def tem_image(
     ----------
     exit_waves : Signal
         The result of :func:`propagate_multislice` with a parallel beam
-        (``method="tem"``).
+        (``beam="tem"``).
     defocus_angstrom : float, optional
         Defocus of the objective lens in Å, by default 0. Positive is
         underfocus, which with a positive spherical aberration makes atoms of
@@ -1535,7 +1796,7 @@ def tem_image(
     waves = _read_exit_waves(exit_waves)
     data = np.asarray(exit_waves.data)
     if data.shape[:2] != (1, 1) or float(exit_waves.metadata.Simulation.aperture_mrad) != 0:
-        raise ValueError("A TEM image needs a parallel beam: propagate with method='tem'.")
+        raise ValueError("A TEM image needs a parallel beam: propagate with beam='tem'.")
     backend = make_backend()
     wavelength_A = float(wavelength(float(exit_waves.metadata.Simulation.voltage_eV), backend))
     lens = _to_numpy(aberrationFunction(
@@ -1618,9 +1879,9 @@ def vibrational_eels(exit_waves: Any, temperature_K: float = 0.0, fold_gain_loss
     Returns
     -------
     Signal
-        Intensity named ``vibrational_eels`` over the scan (x, y in Å), the
-        frequency in THz (loss is positive) and the scattering vector (kx, ky
-        in 1/Å).
+        Intensity over the scan (x, y in Å), the frequency in THz (loss is
+        positive) and the scattering vector (kx, ky in 1/Å). One probe
+        position or a parallel beam has no scan axes.
 
     Raises
     ------
@@ -1654,9 +1915,14 @@ def vibrational_eels(exit_waves: Any, temperature_K: float = 0.0, fold_gain_loss
     frequency = seashell.Dimension(
         name="frequency", space="spectral", units="THz", values=np.asarray(spectrum.frequencies, dtype=float),
     )
-    axes = [*_scan_axes(waves.probe_xs, waves.probe_ys), frequency, *_scattering_axes(waves.kxs, waves.kys)]
+    axes = [frequency, *_scattering_axes(waves.kxs, waves.kys)]
+    if nx * ny == 1:
+        cube = cube[0, 0]
+    else:
+        axes = [*_scan_axes(waves.probe_xs, waves.probe_ys), *axes]
     return _measured_signal(
-        cube, exit_waves, "Vibrational EELS", "Vibrational EELS (TACAW)", "EELS", axes, 2,
+        cube, exit_waves, _result_name(exit_waves, "Vibrational EELS", "vibrational EELS"),
+        _result_name(exit_waves, "Vibrational EELS (TACAW)", "vibrational EELS (TACAW)"), "EELS", axes, len(axes) - 2,
         {"bose_temperature_K": float(temperature_K), "gain_loss_folded": bool(fold_gain_loss)},
     )
 
@@ -1680,6 +1946,27 @@ def simulation_steps() -> Dict[str, Dict[str, Any]]:
                                 "structure that is wide enough passes unchanged.",
             "use_cases": ["Molecular dynamics of a unit cell from a database or a CIF file."],
             "use_cases_avoid": ["A sample of a chosen thickness: build the slab first."],
+        },
+        "widen_cell": {
+            "short_description": "Repeat a cell across the beam until it is wide enough for the probe (PySlice).",
+            "long_description": "Repeats both sides across the beam until each reaches a width. The thickness and every "
+                                "frame are kept. A structure that is wide enough passes unchanged.",
+            "use_cases": ["A strongly defocused probe, as in LACBED or the Midgley geometry."],
+            "use_cases_avoid": ["Molecular dynamics of a small cell: repeat_small_cell also repeats the thickness."],
+        },
+        "select_in_crossover_plane": {
+            "short_description": "Pass only the direct beam in the crossover plane, for LACBED (PySlice).",
+            "long_description": "Propagates the exit waves of a probe focused below the sample to that focus, and cuts "
+                                "them with a round aperture. Their diffraction pattern is the LACBED pattern.",
+            "use_cases": ["Large-angle convergent-beam patterns, whose discs would otherwise overlap."],
+            "use_cases_avoid": ["A probe focused on the sample: it has no separate foci to choose from."],
+        },
+        "read_angles_in_crossover_plane": {
+            "short_description": "Read scattering angles as positions in the crossover plane, the Midgley geometry (PySlice).",
+            "long_description": "Propagates the exit waves of a probe focused below the sample to that focus, where each "
+                                "scattering angle has its own position, and labels the positions by scattering vector.",
+            "use_cases": ["Momentum-resolved EELS and diffraction finer than the convergence angle."],
+            "use_cases_avoid": ["Anything that needs spatial resolution: the probe is wide on the sample."],
         },
         "relax_structure": {
             "short_description": "Move atoms to the nearest energy minimum of a force field (PySlice).",

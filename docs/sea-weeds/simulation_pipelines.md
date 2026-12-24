@@ -50,11 +50,21 @@ aperture, chosen from the cell size, and reproduces the multislice waves to
 rounding error. It does not interpolate, so it saves time only when scan
 positions outnumber plane waves.
 
+## The plane where the probe focuses
+
+LACBED and Midgley's method are the same exit wave carried on to the crossover.
+`select_in_crossover_plane` propagates there through free space, keeps what an
+aperture passes, and returns to angles. `read_angles_in_crossover_plane` keeps
+the plane itself and labels position divided by distance as scattering vector.
+Each returns exit waves, so the ordinary diffraction and TACAW steps measure them.
+
 ## Fast-STEM
 
-`multislice/fast_stem.py` is a separate node and pipeline, not a `method` of
+`multislice/fast_stem.py` is a separate node, not a `method` of
 `propagate_multislice`: it has no exit wave, so nothing can be measured from it
-afterwards. It takes only the settings that reach the calculation. The potential
+afterwards. The `multislice` pipeline therefore offers it as the other
+alternative of the `calculation` choice, beside the full calculation with all its
+detectors. `fast_stem()` is the same step alone. It takes only the settings that reach the calculation. The potential
 is `Potential` for one atom and the probe is `Probe`, so both engines share
 their scattering factors and optics.
 

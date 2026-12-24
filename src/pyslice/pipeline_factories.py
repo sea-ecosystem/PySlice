@@ -44,6 +44,15 @@ _DYNAMICS_PARAMETERS: Dict[str, Any] = {"temperature_K": 300.0, "timestep_fs": 1
 #: How the steps choose what is not given (:mod:`pyslice.md.automatic`).
 _CHOICE_PARAMETERS: Dict[str, Any] = {"settings": "automatic", "purpose": "images", "thoroughness": "standard"}
 
+#: What the calculation choice of the multislice pipeline offers, in its order.
+CALCULATION_FULL = "full"
+CALCULATION_FAST_STEM = "Fast-STEM"
+
+#: The beam, shared by the full calculation and Fast-STEM.
+_BEAM_PARAMETERS: Dict[str, Any] = {
+    "beam": "stem", "voltage_eV": 200_000.0, "aperture_mrad": 30.0, "defocus_angstrom": 0.0, "sampling_angstrom": 0.05,
+}
+
 #: The detector, shared by the running preview and the final image.
 _DETECTOR_PARAMETERS: Dict[str, Any] = {"adf_inner_mrad": 60.0, "adf_outer_mrad": 150.0}
 
@@ -178,32 +187,59 @@ def molecular_dynamics() -> Any:
     return pipeline
 
 
-def _vibrational_spectrum(default: bool) -> Any:
-    """Return TACAW and its summed spectrum as one switched part.
+def _vibrational_spectrum(switch: str, *before: Any) -> Any:
+    """Return TACAW and its summed spectrum as one switched part, off by default.
 
     Parameters
     ----------
-    default : bool
-        Whether the switch ``vibrational_eels`` starts on.
+    switch : str
+        The variable that turns it on.
+    *before : PipelineNode
+        Steps the exit waves pass first, in order.
 
     Returns
     -------
     Pipeline
-        ``vibrational_eels`` -> ``spectrum``, both returned. The pipeline that
-        holds it connects the exit waves to its first node.
+        The transform, called ``<switch>_transform``, and ``spectrum``, both
+        returned. The pipeline that holds it connects the exit waves to its first node.
     """
-    transform = _step("vibrational_eels", output=True)
+    transform = _step("vibrational_eels", alias=f"{switch}_transform", output=True)
     total = seashell.eco_node("sum")
-    total.alias = "spectrum"
-    # Over the scan and the scattering vector, which leaves the frequency.
-    total.set_attributes(default_kwargs={**(total.default_kwargs or {}), "dims": [0, 1, 3, 4]}, return_output=True)
-    total.short_description = "Sum over the scan and all scattering angles: one spectrum."
-    part = seashell.build_pipeline(nodes=[transform, total], name="Vibrational EELS")
-    part.short_description = "Vibrational EELS at every position and angle, and its summed spectrum."
-    part.connect(transform, total)
-    part.set_output_policy(transform, store_output=True)
-    part.set_output_policy(total, store_output=True)
-    part.switch = {"variable": "vibrational_eels", "default": default}
+    total.alias = "spectrum" if switch == "vibrational_eels" else f"{switch}_spectrum"
+    # Over the scattering vector, the last two axes, with or without a scan.
+    total.set_attributes(default_kwargs={**(total.default_kwargs or {}), "dims": [-2, -1]}, return_output=True)
+    total.short_description = "Sum over all scattering angles: one spectrum at each probe position."
+    name = "Midgley vibrational EELS" if before else "Vibrational EELS"
+    return _part(name, "Vibrational EELS at every position and angle, and its summed spectrum.", switch,
+                 [*before, transform, total], kept=(transform, total))
+
+
+def _part(name: str, short: str, switch: str, steps: Sequence[Any], kept: Sequence[Any]) -> Any:
+    """Return steps in a row as one nested pipeline with a switch, off by default.
+
+    Parameters
+    ----------
+    name, short : str
+        Its name and one-line description.
+    switch : str
+        The variable that turns it on.
+    steps : Sequence[PipelineNode]
+        The steps, each reading the one before.
+    kept : Sequence[PipelineNode]
+        Those whose result the run stores.
+
+    Returns
+    -------
+    Pipeline
+        The part. The pipeline that holds it connects its first step.
+    """
+    part = seashell.build_pipeline(nodes=list(steps), name=name)
+    part.short_description = short
+    for source, target in zip(steps, steps[1:]):
+        part.connect(source, target)
+    for step in kept:
+        part.set_output_policy(step, store_output=True)
+    part.switch = {"variable": switch, "default": False}
     return part
 
 
@@ -230,31 +266,78 @@ def _atoms_choice() -> Any:
     return atoms
 
 
+def _full_calculation() -> Any:
+    """Return the propagation and every detector on its exit waves.
+
+    Returns
+    -------
+    Pipeline
+        The alternative ``"full"`` of :func:`multislice`, reading
+        ``"chosen_atoms"``.
+    """
+    beam = {name: name for name in _BEAM_PARAMETERS}
+    propagate = _step("propagate_multislice", parameters={
+        **beam, "preview_inner_mrad": "adf_inner_mrad", "preview_outer_mrad": "adf_outer_mrad",
+    })
+    propagate.input_refs = ["chosen_atoms"]
+    detectors = [_step("annular_dark_field", output=True, switch={"variable": "adf", "default": True},
+                       parameters={"inner_mrad": "adf_inner_mrad", "outer_mrad": "adf_outer_mrad"})]
+    detectors += [
+        _step("annular_dark_field", alias=f"annular_dark_field_{switch[-1]}", output=True,
+              switch={"variable": switch, "default": False}, **angles)
+        for switch, angles in _MORE_ANNULAR_DETECTORS.items()
+    ]
+    detectors += [_step(name, output=True, switch={"variable": name, "default": False})
+                  for name in ("diffraction_4dstem", "tem_image", "diffraction_pattern", "exit_wave")]
+    lacbed = _step("diffraction_pattern", alias="lacbed_pattern", output=True)
+    midgley = _step("diffraction_pattern", alias="midgley_pattern", output=True)
+    parts = [
+        _part("LACBED", "The pattern of the direct beam alone, wider than the Bragg angle.", "lacbed",
+              [_step("select_in_crossover_plane"), lacbed], kept=(lacbed,)),
+        _part("Midgley", "Diffraction read in the plane where the raised probe comes to its focus.", "midgley",
+              [_step("read_angles_in_crossover_plane", alias="midgley_plane"), midgley], kept=(midgley,)),
+        _vibrational_spectrum("vibrational_eels"),
+        _vibrational_spectrum("midgley_eels", _step("read_angles_in_crossover_plane", alias="midgley_eels_plane")),
+    ]
+    full = seashell.build_pipeline(nodes=[propagate, *detectors, *parts], name=CALCULATION_FULL)
+    full.short_description = "Propagates through the atoms slice by slice, and measures the exit waves."
+    for first in (*detectors, *(part.nodes[0] for part in parts)):
+        full.connect(propagate, first)
+    for measured in detectors:
+        full.set_output_policy(measured, store_output=True)
+    return full
+
+
 def multislice() -> Any:
     """Build atoms -> propagate -> images, diffraction and spectra.
 
     ::
 
-        structure -> atoms: static | frozen phonons | MD trajectory
-                  -> propagate_multislice -> annular_dark_field   [adf=true]
-                                          -> annular_dark_field_2 [adf_2=false]
-                                          -> annular_dark_field_3 [adf_3=false]
-                                          -> diffraction_4dstem   [diffraction_4dstem=false]
-                                          -> tem_image            [tem_image=false]
-                                          -> diffraction_pattern  [diffraction_pattern=false]
-                                          -> exit_wave            [exit_wave=false]
-                                          -> Vibrational EELS     [vibrational_eels=false]
+        structure -> widen_cell [widen_cell=false] -> atoms: static | frozen phonons | MD trajectory
+                  -> calculation: full | Fast-STEM
 
-    One propagation serves every detector. The parameter ``mode`` is the
-    propagation's ``method``: ``"multislice"`` (STEM), ``"prism"`` or ``"tem"``.
-    The annular detectors and 4D-STEM belong to a scanned probe, the TEM image
-    to ``"tem"``.
+        full: propagate_multislice -> annular_dark_field   [adf=true]
+                                   -> annular_dark_field_2 [adf_2=false]
+                                   -> annular_dark_field_3 [adf_3=false]
+                                   -> diffraction_4dstem   [diffraction_4dstem=false]
+                                   -> tem_image            [tem_image=false]
+                                   -> diffraction_pattern  [diffraction_pattern=false]
+                                   -> exit_wave            [exit_wave=false]
+                                   -> LACBED               [lacbed=false]
+                                   -> Midgley              [midgley=false]
+                                   -> Vibrational EELS     [vibrational_eels=false]
+                                   -> Midgley vib. EELS    [midgley_eels=false]
+
+    One propagation serves every detector. The parameter ``beam`` is ``"stem"``
+    or ``"tem"``. The annular detectors, 4D-STEM, LACBED and Midgley belong to a
+    focused probe, the TEM image to a parallel beam. Fast-STEM gives its own
+    image and no detector.
 
     Returns
     -------
     Pipeline
-        Bound to ``"structure"``, with the choice ``atoms`` (PIPE-17) and one
-        switch per output.
+        Bound to ``"structure"``, with the choices ``atoms`` and
+        ``calculation`` (PIPE-17) and one switch per detector.
 
     Raises
     ------
@@ -266,40 +349,31 @@ def multislice() -> Any:
     ``static`` is the first frame of the structure, so a trajectory can also be
     imaged without its motion.
     """
+    widen = _step("widen_cell", switch={"variable": "widen_cell", "default": False})
     atoms = _atoms_choice()
-    propagate = _step(
-        "propagate_multislice", parameters={"method": "mode", "preview_inner_mrad": "adf_inner_mrad", "preview_outer_mrad": "adf_outer_mrad"},
+    shared = ("voltage_eV", "aperture_mrad", "defocus_angstrom", "sampling_angstrom")
+    fast = _step("simulate_fast_stem", alias=CALCULATION_FAST_STEM, output=True, parameters={name: name for name in shared})
+    fast.input_refs = ["chosen_atoms"]
+    calculation = seashell.build_pipeline(
+        nodes=[_full_calculation(), fast], name="Calculation", choose={"variable": "calculation", "default": CALCULATION_FULL},
     )
-    image = _step("annular_dark_field", output=True, switch={"variable": "adf", "default": True},
-                  parameters={"inner_mrad": "adf_inner_mrad", "outer_mrad": "adf_outer_mrad"})
-    annular = [image, *(
-        _step("annular_dark_field", alias=f"annular_dark_field_{switch[-1]}", output=True,
-              switch={"variable": switch, "default": False}, **angles)
-        for switch, angles in _MORE_ANNULAR_DETECTORS.items()
-    )]
-    parallel = [_step(name, output=True, switch={"variable": name, "default": False})
-                for name in ("tem_image", "diffraction_pattern")]
-    diffraction = _step("diffraction_4dstem", output=True, switch={"variable": "diffraction_4dstem", "default": False})
-    wave = _step("exit_wave", output=True, switch={"variable": "exit_wave", "default": False})
-    spectrum = _vibrational_spectrum(default=False)
-    transform = spectrum.nodes[0]
-    detectors = [*annular, diffraction, *parallel, wave]
+    calculation.short_description = "Full multislice with its detectors, or the quick Fast-STEM image."
+    calculation.set_output_policy(fast, store_output=True)
     pipeline = _pipeline(
-        "multislice", [atoms, propagate, *detectors, spectrum],
-        "Propagate a probe or a parallel beam through static atoms, frozen phonons or MD frames, and measure (PySlice).",
-        "Chooses the atoms, propagates every frame as STEM, STEM with PRISM, or TEM, and measures ADF images, "
-        "4D-STEM data, a TEM image, a diffraction pattern, the exit wave or vibrational EELS from the same exit "
-        "waves. A detector that is off is not computed.",
-        ["ADF, 4D-STEM, HRTEM, diffraction or vibrational EELS of a known structure.",
+        "multislice", [widen, atoms, calculation],
+        "Send a probe or a parallel beam through static atoms, frozen phonons or MD frames, and measure (PySlice).",
+        "Chooses the atoms, propagates every frame as STEM or TEM, and measures ADF images, 4D-STEM data, a TEM image, "
+        "diffraction, LACBED, Midgley's angle-resolved geometry, the exit wave or vibrational EELS from the same exit "
+        "waves. A detector that is off is not computed. Fast-STEM approximates a dark-field image instead.",
+        ["ADF, 4D-STEM, HRTEM, diffraction, LACBED or vibrational EELS of a known structure.",
          "Several measurements that must come from the same simulation."],
         ["HAADF over a large scan: simulate_stem_haadf keeps no exit waves."],
     )
-    pipeline.bind_input(propagate, name="chosen_atoms")
-    for measured in (*detectors, transform):
-        pipeline.connect(propagate, measured)
-    for measured in detectors:
-        pipeline.set_output_policy(measured, store_output=True)
-    pipeline.parameters = {"mode": "multislice", **_DETECTOR_PARAMETERS}
+    pipeline.bind_input(widen, name="structure")
+    for alternative in atoms.nodes:
+        alternative.input_refs = []
+        pipeline.connect(widen, alternative)
+    pipeline.parameters = {**_BEAM_PARAMETERS, **_DETECTOR_PARAMETERS}
     return pipeline
 
 
@@ -367,7 +441,7 @@ def vibrational_eels_from_md() -> Any:
     transform = _step("vibrational_eels", output=True)
     total = seashell.eco_node("sum")
     total.alias = "spectrum"
-    total.set_attributes(default_kwargs={**(total.default_kwargs or {}), "dims": [0, 1, 3, 4]}, return_output=True)
+    total.set_attributes(default_kwargs={**(total.default_kwargs or {}), "dims": [-2, -1]}, return_output=True)
     pipeline = _pipeline(
         "vibrational_eels_from_md", [*dynamics, propagate, transform, total],
         "From a structure to its vibrational EELS spectrum in one run (PySlice).",

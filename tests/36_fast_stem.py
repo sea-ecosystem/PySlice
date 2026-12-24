@@ -84,8 +84,20 @@ def test_the_pipeline_and_its_panel():
     image = pipeline.execute({"structure": _structure("Sr", [(3, 3, 1)]), "atoms": "frozen phonons"})
     image = image[0] if isinstance(image, (tuple, list)) else image
     assert image.metadata.Simulation.to_dict()["frames"] == 20
-    panel = eco.list_step_frontends()["fast_stem"]
-    assert (panel["panel"], panel["title"]) == ("Multislice", "Fast-STEM")
-    offered = {setting["keyword"] for section in panel["sections"] for setting in section["inputs"]
-               if setting["node"] == "simulate_fast_stem"}
-    assert offered == set(inspect.signature(steps.simulate_fast_stem).parameters) - {"structure"}
+    panel = eco.list_step_frontends()["multislice"]
+    settings = {setting["binding"]: setting for section in panel["sections"] for setting in section["inputs"] if setting["binding"]}
+    assert "calculation" in settings
+    assert set(inspect.signature(steps.simulate_fast_stem).parameters) - {"structure"} <= set(settings)
+
+
+def test_the_multislice_pipeline_offers_the_same_image():
+    structure = _structure("Sr", [(3, 3, 1)])
+    alone = pipeline_factories.fast_stem()
+    alone._resolve_node("simulate_fast_stem").set_attributes(default_kwargs={"sampling_angstrom": 0.1})
+    chosen = pipeline_factories.multislice()
+    chosen.parameters = {**chosen.parameters, "sampling_angstrom": 0.1}
+    images = [pipeline.execute({"structure": structure, **choice}) for pipeline, choice in (
+        (alone, {}), (chosen, {"calculation": pipeline_factories.CALCULATION_FAST_STEM}),
+    )]
+    images = [image[0] if isinstance(image, (tuple, list)) else image for image in images]
+    np.testing.assert_allclose(images[0].data, images[1].data)
