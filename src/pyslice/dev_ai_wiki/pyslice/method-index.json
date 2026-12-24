@@ -5070,7 +5070,7 @@
     "signature": "diffraction_4dstem(exit_waves, camera_pixels, camera_pixel_mrad)",
     "doc": "Return the diffraction pattern at every probe position: 4D-STEM data.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1611,
+    "source_lineno": 1614,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 78,
     "wiki_method_lineno": null
@@ -5082,7 +5082,7 @@
     "signature": "diffraction_pattern(exit_waves, camera_pixels, camera_pixel_mrad)",
     "doc": "Return one diffraction pattern: the mean over the scan and the frames.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1661,
+    "source_lineno": 1664,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": null,
     "wiki_method_lineno": null
@@ -5091,10 +5091,10 @@
     "class": null,
     "method": "select_in_crossover_plane",
     "kind": "method",
-    "signature": "select_in_crossover_plane(exit_waves, aperture_radius_angstrom)",
-    "doc": "Pass only the direct beam in the crossover plane, for LACBED.",
+    "signature": "select_in_crossover_plane(exit_waves, aperture_radius_angstrom, beam_angle_x_mrad, beam_angle_y_mrad)",
+    "doc": "Pass one beam only in the crossover plane, for LACBED.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1801,
+    "source_lineno": 1804,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": null,
     "wiki_method_lineno": null
@@ -5106,7 +5106,7 @@
     "signature": "read_angles_in_crossover_plane(exit_waves)",
     "doc": "Read scattering angles as positions in the crossover plane (Midgley).",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1847,
+    "source_lineno": 1864,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": null,
     "wiki_method_lineno": null
@@ -5118,7 +5118,7 @@
     "signature": "tem_image(exit_waves, defocus_angstrom, spherical_aberration_mm, objective_aperture_mrad)",
     "doc": "Form the TEM image of a parallel beam through the objective lens.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1922,
+    "source_lineno": 1939,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": null,
     "wiki_method_lineno": null
@@ -5130,7 +5130,7 @@
     "signature": "exit_wave(exit_waves)",
     "doc": "Return the exit waves in real space, as an ideal microscope would image them.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 2002,
+    "source_lineno": 2019,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 83,
     "wiki_method_lineno": null
@@ -5142,7 +5142,7 @@
     "signature": "vibrational_eels(exit_waves, temperature_K, fold_gain_loss)",
     "doc": "Turn exit waves over time into vibrational EELS (the TACAW method).",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 2039,
+    "source_lineno": 2056,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 88,
     "wiki_method_lineno": null
@@ -5154,7 +5154,7 @@
     "signature": "simulation_steps()",
     "doc": "Return what a catalog says about each step, by function name.",
     "source_path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 2108,
+    "source_lineno": 2125,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/pipeline_steps.md",
     "wiki_lineno": 93,
     "wiki_method_lineno": null
@@ -5898,7 +5898,7 @@
     "signature": "step_frontends()",
     "doc": "Return PySlice's panel declarations.",
     "source_path": "src/pyslice/step_frontends.py",
-    "source_lineno": 530,
+    "source_lineno": 542,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/step_frontends.md",
     "wiki_lineno": 17,
     "wiki_method_lineno": null
