@@ -61,6 +61,9 @@ Loader → Trajectory → (optional MD: ORBMDCalculator/FAIRChemMDCalculator)
   dark-field image; no detector angles, no exit wave.
 - `src/pyslice/multislice/potentials.py` — Kirkland potentials,
   `grid_from_trajectory`.
+- `src/pyslice/md/automatic.py` — the MD settings chosen from the atoms (timestep,
+  cell width, equilibration limits, frames), each with its reason; used by the
+  steps when `settings="automatic"`. Change a rule here, never in a host.
 - `src/pyslice/md/molecular_dynamics.py` — ASE MD with ML potentials
   (timestep in **fs**; equilibration → production; no cancel hook).
 - `src/pyslice/postprocessing/{wf_data,haadf_data,tacaw_data}.py` — result
@@ -186,7 +189,7 @@ subagents are the workers. The parameter physics lives ONCE, in
 ## Testing
 
 ```bash
-python -m pytest -q tests/test_*.py tests/04_adf_calculator.py tests/18_cache_output_api.py tests/25_review_regressions.py tests/27_mcp_service.py tests/28_databases.py tests/29_slab_builder.py tests/30_plan_simulation.py tests/31_sea_file_export.py tests/32_seashell_resolution.py tests/34_pipeline_nodes.py tests/35_simulation_pipelines.py tests/36_fast_stem.py
+python -m pytest -q tests/test_*.py tests/04_adf_calculator.py tests/18_cache_output_api.py tests/25_review_regressions.py tests/27_mcp_service.py tests/28_databases.py tests/29_slab_builder.py tests/30_plan_simulation.py tests/31_sea_file_export.py tests/32_seashell_resolution.py tests/34_pipeline_nodes.py tests/35_simulation_pipelines.py tests/36_fast_stem.py tests/37_automatic_dynamics.py
 ```
 
 The numbered regression files must be named explicitly for pytest discovery.
@@ -294,6 +297,7 @@ with `pysea-refresh-wiki`, which finds the slice by its `meta.json`.
 - `src/pyslice/mcp/server.py` — MCP server implementation for PySlice.
 - `src/pyslice/mcp/service.py` — Service layer for the PySlice MCP server.
 - `src/pyslice/md/__init__.py` — Molecular dynamics module for PySlice.
+- `src/pyslice/md/automatic.py` — Choose molecular-dynamics settings from the atoms, for people who are not MD experts.
 - `src/pyslice/md/molecular_dynamics.py` — Molecular dynamics module for PySlice package.
 - `src/pyslice/multislice/calculators.py`
 - `src/pyslice/multislice/fast_stem.py` — Fast-STEM: a dark-field image from one projected potential, without propagation.

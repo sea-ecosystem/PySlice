@@ -26,6 +26,10 @@ Integrator stability and saved-frame Nyquist are different convergence tests.
 
 ## Ensemble policy
 
+The [`vibrational_eels_from_md` pipeline](simulation-pipelines.md) chooses the
+frame spacing, run length and ensemble below by itself unless you set
+`settings` to `"custom"`.
+
 Use NVT to equilibrate. Test an NVE pilot and quantify total-energy drift. If
 NVE is stable with respect to timestep/model/precision, prefer it for spectral
 production. If weak thermostatting is necessary, report friction and show that

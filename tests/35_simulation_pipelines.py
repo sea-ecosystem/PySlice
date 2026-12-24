@@ -155,7 +155,10 @@ def _set(pipeline, alias, **settings):
 
 def _quick_dynamics(pipeline):
     """Make a dynamics pipeline run on argon in a second."""
-    pipeline.parameters = {**pipeline.parameters, **LENNARD_JONES, "temperature_K": 20.0, "timestep_fs": 5.0}
+    pipeline.parameters = {
+        **pipeline.parameters, **LENNARD_JONES, "settings": "custom", "temperature_K": 20.0, "timestep_fs": 5.0,
+    }
+    _set(pipeline, "repeat_small_cell", smallest_width_angstrom=5.0)
     _set(pipeline, "equilibrate_structure", temperature_spread_K=8.0, max_steps=2000)
     _set(pipeline, "run_molecular_dynamics", steps=60, save_every=10)
     return pipeline
@@ -248,6 +251,6 @@ def test_every_plotted_reading_is_reported():
 
 
 def test_force_fields_offered_are_the_ones_the_steps_accept():
-    section = _panels()["molecular_dynamics"]["sections"][0]
-    device = next(setting for setting in section["inputs"] if setting["binding"] == "device")
+    sections = _panels()["molecular_dynamics"]["sections"]
+    device = next(setting for section in sections for setting in section["inputs"] if setting["binding"] == "device")
     assert set(device["when"][0]["values"]) == set(get_args(steps.ForceField)) - {"lennard-jones"}

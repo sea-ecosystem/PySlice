@@ -23,6 +23,11 @@ pipeline_steps.py      one plain function per operation
 - **Velocities travel in the structure.** Equilibration writes them to the
   `atoms` set and production reads them back, so the steps can be separated,
   saved and rerun without starting from cold.
+- **A default run needs no MD knowledge.** With `settings="automatic"` the steps
+  take their settings from `md/automatic.py`, one function per decision, each
+  returning its reason. The reasons are reported and stored in `metadata.build`.
+  `"custom"` uses the keywords as given, and is the default of a step called
+  from a script; the pipelines default to `"automatic"`.
 - **Panels are data.** `step_frontends.py` names settings and plots; it contains
   no interface code, and a host needs no PySlice knowledge to draw them.
 
@@ -64,11 +69,12 @@ of SrTiO₃, where multislice gives 53 and the per-atom sum 42.
 
 ## Provenance and verification
 
-- Source: `pipeline_steps.py`, `multislice/fast_stem.py`, `nodes.py`, `pipeline_factories.py`,
+- Source: `pipeline_steps.py`, `md/automatic.py`, `multislice/fast_stem.py`, `nodes.py`, `pipeline_factories.py`,
   `step_frontends.py`, `data/seashell.py`.
 - Contracts: sea-eco `pipeline-editor` (PIPE-3 keywords, PIPE-17 choices,
   PIPE-29 frontends, PIPE-31 readings) and `signal-containers` (CONT-6).
-- Tests: `tests/35_simulation_pipelines.py`, `tests/36_fast_stem.py`, `tests/34_pipeline_nodes.py`.
+- Tests: `tests/35_simulation_pipelines.py`, `tests/36_fast_stem.py`,
+  `tests/37_automatic_dynamics.py`, `tests/34_pipeline_nodes.py`.
 - Guide: {doc}`../user-guide/simulation-pipelines`.
 - Not covered by tests: the ORB and FAIRChem force fields, which need their
   model weights. The tests use Lennard-Jones argon.

@@ -23,10 +23,13 @@ from typing import Any, Dict, Literal, Sequence, Tuple
 import numpy as np
 
 from .data import seashell
+from .md import automatic
+from .md.automatic import Purpose, Thoroughness
 
 #: Every force field a molecular-dynamics step can use. The ORB and FAIRChem
-#: names are the packages' own model names.
+#: names are the packages' own model names; ``"automatic"`` takes the best installed.
 ForceField = Literal[
+    "automatic",
     "orb-v3-direct-inf-omat",
     "orb-v3-conservative-inf-omat",
     "orb-v3-direct-20-omat",
@@ -36,7 +39,9 @@ ForceField = Literal[
     "uma-s-1p1",
     "lennard-jones",
 ]
-Device = Literal["cpu", "cuda", "mps"]
+Device = Literal["automatic", "cpu", "cuda", "mps"]
+#: Whether a dynamics step chooses its own settings (:mod:`pyslice.md.automatic`).
+SettingsMode = Literal["custom", "automatic"]
 OrbPrecision = Literal["float32-high", "float32-highest", "float64"]
 FairchemTask = Literal["omat", "omol", "oc20", "odac", "omc"]
 
@@ -91,6 +96,54 @@ def _md_calculator(
     if force_field.startswith("uma-"):
         return FAIRChemMDCalculator(force_field, task_name=fairchem_task, device=device)
     raise ValueError(f"Unknown force field {force_field!r}; choose one of {list(ForceField.__args__)}.")
+
+
+def _force_field_and_device(force_field: str, device: str, purpose: Purpose) -> Tuple[str, str]:
+    """Return the force field and device to use, choosing those left automatic.
+
+    Parameters
+    ----------
+    force_field, device : str
+        As given to a step.
+    purpose : {"images", "vibrational EELS"}
+        What the trajectory is for.
+
+    Returns
+    -------
+    tuple[str, str]
+        A model name and a device, neither ``"automatic"``.
+
+    Raises
+    ------
+    RuntimeError
+        If the force field is automatic and none is installed.
+    """
+    if force_field == "automatic":
+        force_field = automatic.choose_force_field(purpose)
+    return force_field, automatic.choose_device(force_field) if device == "automatic" else device
+
+
+def _announced(settings: SettingsMode, purpose: Purpose, thoroughness: Thoroughness,
+               reasons: Sequence[str]) -> Dict[str, Any]:
+    """Tell the host what a step chose by itself, and return it for the record.
+
+    Parameters
+    ----------
+    settings, purpose, thoroughness : str
+        The step's own keywords.
+    reasons : Sequence[str]
+        One sentence per choice.
+
+    Returns
+    -------
+    dict[str, Any]
+        Entries for ``metadata.build``; empty for custom settings.
+    """
+    if settings != "automatic":
+        return {}
+    for reason in reasons:
+        seashell.report_readings(phase="settings", message=reason)
+    return {"settings": settings, "purpose": purpose, "thoroughness": thoroughness, "reasons": " ".join(reasons)}
 
 
 def _last_frame_atoms(structure: Any) -> Any:
@@ -214,6 +267,100 @@ def _force_field_record(force_field: str, lj: Tuple[float, float, float]) -> Dic
             "lj_cutoff_angstrom": lj[2] or 3 * lj[1]}
 
 
+#: An empty stretch along a cell side wider than this, in Å, is vacuum and not layer spacing.
+_VACUUM_ANGSTROM = 6.0
+
+
+def _has_vacuum(fractions: np.ndarray, height: float) -> bool:
+    """Return whether atoms leave an empty stretch along one cell side.
+
+    Parameters
+    ----------
+    fractions : ndarray
+        Fractional coordinates of every atom along that side.
+    height : float
+        Distance between the side's two faces in Å.
+
+    Returns
+    -------
+    bool
+        True when the widest gap, counted across the boundary, is over 6 Å.
+    """
+    ordered = np.sort(fractions % 1.0)
+    gaps = np.diff(np.append(ordered, ordered[0] + 1.0))
+    return bool(len(ordered) > 1 and gaps.max() * height > _VACUUM_ANGSTROM)
+
+
+def repeat_small_cell(
+    structure: Any,
+    smallest_width_angstrom: float = 15.0,
+    settings: SettingsMode = "custom",
+    purpose: Purpose = "images",
+    thoroughness: Thoroughness = "standard",
+) -> Any:
+    """Repeat a cell that is too small for its atoms to move independently.
+
+    In a periodic cell every copy of an atom moves the same way, so one unit
+    cell has hardly any vibrations of its own. Each side is repeated until it
+    is wide enough, except a side with vacuum in it: a slab stays one slab.
+
+    Parameters
+    ----------
+    structure : SignalCollection
+        A marked ``atomic-structure`` collection; of several frames the last.
+    smallest_width_angstrom : float, optional
+        Width every side must reach, by default 15 Å.
+    settings, purpose, thoroughness : str, optional
+        See :func:`relax_structure`. ``"automatic"`` chooses the width.
+
+    Returns
+    -------
+    SignalCollection
+        The repeated structure, or ``structure`` itself when it is wide enough.
+
+    Raises
+    ------
+    ValueError
+        If the width is not positive or the structure is invalid.
+
+    See Also
+    --------
+    pyslice.multislice.trajectory.Trajectory.tile_positions : Repeats the atoms.
+
+    Notes
+    -----
+    A side without vacuum along the beam is repeated too, which makes the
+    sample thicker. Build the thickness you want first; it is kept when it is
+    already wide enough.
+    """
+    from .data.atomic_structure import atomic_structure_to_trajectory
+
+    if settings == "automatic":
+        smallest_width_angstrom = automatic.smallest_cell_width(purpose, thoroughness)
+    if smallest_width_angstrom <= 0:
+        raise ValueError("smallest_width_angstrom must be positive.")
+    trajectory = atomic_structure_to_trajectory(structure)
+    cell = np.asarray(trajectory.box_matrix, dtype=float)
+    inverse = np.linalg.inv(cell)
+    heights = 1.0 / np.linalg.norm(inverse, axis=0)
+    fractions = np.asarray(trajectory.positions[-1]) @ inverse
+    repeats = tuple(
+        1 if _has_vacuum(fractions[:, side], heights[side])
+        else max(1, int(np.ceil(smallest_width_angstrom / heights[side] - 1e-6)))
+        for side in range(3)
+    )
+    if repeats == (1, 1, 1):
+        return structure
+    last = trajectory.n_frames - 1
+    repeated = trajectory.slice_timesteps(last, last + 1).tile_positions(repeats)
+    seashell.report_readings(phase="settings", message=(
+        f"Repeated the cell {repeats[0]} x {repeats[1]} x {repeats[2]} times, to at least {smallest_width_angstrom:g} Å "
+        f"wide: {repeated.n_atoms} atoms."
+    ))
+    record = {"repeats": list(repeats), "smallest_width_angstrom": float(smallest_width_angstrom), "settings": settings}
+    return _derived_structure(repeated, structure, "repeat_small_cell", record)
+
+
 def relax_structure(
     structure: Any,
     force_field: ForceField = "orb-v3-direct-inf-omat",
@@ -228,6 +375,9 @@ def relax_structure(
     lj_epsilon_eV: float = 0.0104,
     lj_sigma_angstrom: float = 3.4,
     lj_cutoff_angstrom: float = 0.0,
+    settings: SettingsMode = "custom",
+    purpose: Purpose = "images",
+    thoroughness: Thoroughness = "standard",
 ) -> Any:
     """Move the atoms to the nearest energy minimum of a force field.
 
@@ -240,8 +390,8 @@ def relax_structure(
         A marked ``atomic-structure`` collection. Of several frames the last
         is relaxed.
     force_field : str, optional
-        An ORB or FAIRChem model, or ``"lennard-jones"``, a demonstration that
-        describes no real material.
+        An ORB or FAIRChem model, ``"automatic"`` for the best one installed,
+        or ``"lennard-jones"``, a demonstration that describes no real material.
     max_force_eV_per_angstrom : float, optional
         Finished when no atom feels more than this, by default 0.05 eV/Å.
     max_steps : int, optional
@@ -250,8 +400,9 @@ def relax_structure(
         ASE optimizer, by default FIRE.
     relax_cell : bool, optional
         Relax the cell too, by default False.
-    device : {"cpu", "cuda", "mps"}, optional
-        Where an ORB or FAIRChem model runs.
+    device : {"automatic", "cpu", "cuda", "mps"}, optional
+        Where an ORB or FAIRChem model runs. ``"automatic"`` uses a graphics
+        card when there is one.
     orb_precision : {"float32-high", "float32-highest", "float64"}, optional
         ORB's precision.
     orb_weights_file : str, optional
@@ -261,6 +412,16 @@ def relax_structure(
     lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom : float, optional
         The Lennard-Jones pair potential, argon by default. Cutoff 0 is three
         times sigma.
+    settings : {"custom", "automatic"}, optional
+        ``"custom"`` (default) uses the keywords as given. ``"automatic"``
+        chooses them from the atoms by the rules of
+        :mod:`pyslice.md.automatic`, ignores the ones given, and records what
+        it chose and why. The force field, its own settings, the temperature
+        and the seed are always as given.
+    purpose : {"images", "vibrational EELS"}, optional
+        What the trajectory is for; read by the automatic choices.
+    thoroughness : {"quick", "standard", "careful"}, optional
+        How careful the automatic choices are, by default ``"standard"``.
 
     Returns
     -------
@@ -285,9 +446,16 @@ def relax_structure(
     --------
     equilibrate_structure : The next step.
     """
+    reasons: Sequence[str] = ()
+    if settings == "automatic":
+        chosen, reasons = automatic.relaxation_settings(thoroughness)
+        max_force_eV_per_angstrom, max_steps = chosen["max_force_eV_per_angstrom"], chosen["max_steps"]
+        optimizer, relax_cell = chosen["optimizer"], chosen["relax_cell"]
     if max_force_eV_per_angstrom <= 0 or max_steps < 1:
         raise ValueError("The force target must be positive and max_steps at least 1.")
     lj = (lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom)
+    force_field, device = _force_field_and_device(force_field, device, purpose)
+    choices = _announced(settings, purpose, thoroughness, reasons)
     calculator = _md_calculator(force_field, device, orb_precision, orb_weights_file, fairchem_task, *lj)
     atoms = _last_frame_atoms(structure)
     atoms.set_velocities(np.zeros((len(atoms), 3)))
@@ -305,7 +473,7 @@ def relax_structure(
         **_force_field_record(force_field, lj),
         "max_force_eV_per_angstrom": max_force_eV_per_angstrom, "max_steps": max_steps,
         "optimizer": optimizer, "relax_cell": relax_cell,
-        "converged": bool(calculator.relaxed), "stopped_early": bool(calculator.stopped),
+        "converged": bool(calculator.relaxed), "stopped_early": bool(calculator.stopped), **choices,
     }
     return _derived_structure(_atoms_to_trajectory(atoms), structure, "relax_structure", record)
 
@@ -336,6 +504,9 @@ def equilibrate_structure(
     lj_epsilon_eV: float = 0.0104,
     lj_sigma_angstrom: float = 3.4,
     lj_cutoff_angstrom: float = 0.0,
+    settings: SettingsMode = "custom",
+    purpose: Purpose = "images",
+    thoroughness: Thoroughness = "standard",
 ) -> Any:
     """Bring a structure to a temperature and hold it until it is steady.
 
@@ -384,6 +555,8 @@ def equilibrate_structure(
         See :func:`relax_structure`.
     lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom : float, optional
         See :func:`relax_structure`.
+    settings, purpose, thoroughness : str, optional
+        See :func:`relax_structure`.
 
     Returns
     -------
@@ -405,12 +578,21 @@ def equilibrate_structure(
     pyslice.md.molecular_dynamics.MDConvergenceChecker : The test.
     """
     lj = (lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom)
+    atoms = _last_frame_atoms(structure)
+    reasons: Sequence[str] = ()
+    if settings == "automatic" and temperature_K > 0:
+        chosen, reasons = automatic.equilibration_settings(atoms, temperature_K, thoroughness)
+        timestep_fs, ensemble, friction_per_fs = chosen["timestep_fs"], chosen["ensemble"], chosen["friction_per_fs"]
+        min_steps, max_steps, check_interval = chosen["min_steps"], chosen["max_steps"], chosen["check_interval"]
+        temperature_spread_K, temperature_offset_K = chosen["temperature_spread_K"], chosen["temperature_offset_K"]
+        energy_spread = chosen["energy_spread"]
     if temperature_K <= 0 or timestep_fs <= 0 or not 1 <= min_steps <= max_steps or check_interval < 1:
         raise ValueError(
             "Temperature, timestep and check_interval must be positive, and min_steps between 1 and max_steps."
         )
+    force_field, device = _force_field_and_device(force_field, device, purpose)
+    choices = _announced(settings, purpose, thoroughness, reasons)
     calculator = _md_calculator(force_field, device, orb_precision, orb_weights_file, fairchem_task, *lj)
-    atoms = _last_frame_atoms(structure)
     with tempfile.TemporaryDirectory(prefix="pyslice-equilibrate-") as scratch:
         calculator.setup(
             atoms, temperature=temperature_K, timestep=timestep_fs, ensemble=ensemble, pressure=pressure_bar,
@@ -434,6 +616,7 @@ def equilibrate_structure(
         **_force_field_record(force_field, lj),
         "temperature_K": temperature_K, "timestep_fs": timestep_fs, "ensemble": ensemble, "seed": seed,
         "steps": int(calculator.dyn.nsteps), "converged": steady, "stopped_early": bool(calculator.stopped),
+        **choices,
     }
     if ensemble == "nvt":
         record["friction_per_fs"] = friction_per_fs
@@ -460,6 +643,9 @@ def run_molecular_dynamics(
     lj_epsilon_eV: float = 0.0104,
     lj_sigma_angstrom: float = 3.4,
     lj_cutoff_angstrom: float = 0.0,
+    settings: SettingsMode = "custom",
+    purpose: Purpose = "images",
+    thoroughness: Thoroughness = "standard",
 ) -> Any:
     """Run molecular dynamics and keep every nth step as a trajectory.
 
@@ -494,6 +680,8 @@ def run_molecular_dynamics(
         See :func:`relax_structure`.
     lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom : float, optional
         See :func:`relax_structure`.
+    settings, purpose, thoroughness : str, optional
+        See :func:`relax_structure`.
 
     Returns
     -------
@@ -513,12 +701,19 @@ def run_molecular_dynamics(
     select_trajectory_frames : Choose the frames a beam passes through.
     """
     lj = (lj_epsilon_eV, lj_sigma_angstrom, lj_cutoff_angstrom)
+    atoms = _last_frame_atoms(structure)
+    reasons: Sequence[str] = ()
+    if settings == "automatic" and temperature_K > 0:
+        chosen, reasons = automatic.production_settings(atoms, temperature_K, purpose, thoroughness)
+        timestep_fs, ensemble, friction_per_fs = chosen["timestep_fs"], chosen["ensemble"], chosen["friction_per_fs"]
+        steps, save_every, settling_steps = chosen["steps"], chosen["save_every"], chosen["settling_steps"]
     if temperature_K <= 0 or timestep_fs <= 0 or settling_steps < 0 or not 1 <= save_every <= steps:
         raise ValueError(
             "Temperature and timestep must be positive, settling_steps not negative, and save_every between 1 and steps."
         )
+    force_field, device = _force_field_and_device(force_field, device, purpose)
+    choices = _announced(settings, purpose, thoroughness, reasons)
     calculator = _md_calculator(force_field, device, orb_precision, orb_weights_file, fairchem_task, *lj)
-    atoms = _last_frame_atoms(structure)
     moving = bool(np.any(atoms.get_velocities()))
     with tempfile.TemporaryDirectory(prefix="pyslice-dynamics-") as scratch:
         calculator.setup(
@@ -533,7 +728,7 @@ def run_molecular_dynamics(
         "temperature_K": temperature_K, "timestep_fs": timestep_fs, "ensemble": ensemble, "steps": steps,
         "save_every": save_every, "settling_steps": settling_steps, "seed": seed,
         "initial_velocities": "incoming" if moving else "Maxwell-Boltzmann",
-        "stopped_early": bool(calculator.stopped),
+        "stopped_early": bool(calculator.stopped), **choices,
     }
     if ensemble == "nvt":
         record["friction_per_fs"] = friction_per_fs
@@ -1337,6 +1532,13 @@ def simulation_steps() -> Dict[str, Dict[str, Any]]:
     pyslice.nodes.catalog_nodes : Builds the nodes from it.
     """
     return {
+        "repeat_small_cell": {
+            "short_description": "Repeat a cell that is too small for its atoms to move independently (PySlice).",
+            "long_description": "Repeats each side until it reaches a width, except a side with vacuum in it. A "
+                                "structure that is wide enough passes unchanged.",
+            "use_cases": ["Molecular dynamics of a unit cell from a database or a CIF file."],
+            "use_cases_avoid": ["A sample of a chosen thickness: build the slab first."],
+        },
         "relax_structure": {
             "short_description": "Move atoms to the nearest energy minimum of a force field (PySlice).",
             "long_description": "Relaxes an atomic structure, and its cell when asked, with an ORB, FAIRChem or "

@@ -91,90 +91,136 @@ def _lines(title: str, node: str, phase: str, unit: str, lines: Sequence[Sequenc
             **({"unit": unit} if unit else {})}
 
 
+#: A setting the steps choose themselves unless the operator takes over.
+_CUSTOM = _only("settings", "custom", reason="PySlice chooses this from the atoms. Set Settings to custom to change it.")
+
+
+def _simple_section(purpose: bool) -> Dict[str, Any]:
+    """Return the few choices only the operator can make.
+
+    Parameters
+    ----------
+    purpose : bool
+        Whether to ask what the trajectory is for; a panel that ends in a
+        spectrum already knows.
+
+    Returns
+    -------
+    dict
+        The first section of every dynamics panel.
+    """
+    automatic = _only("settings", "automatic", reason="Custom settings do not use this.")
+    return {"title": "Basics", "inputs": [
+        _setting("temperature_K", "Temperature", "K", minimum=0),
+        *([_setting("purpose", "Trajectory is for", when=automatic,
+                    help="Images need snapshots far apart. Vibrational EELS needs many close together.")] if purpose else []),
+        _setting("thoroughness", "Accuracy", when=automatic,
+                 help="Quick is for a first look. Careful takes many times longer."),
+        _setting("force_field", "Force field",
+                 help="Automatic uses ORB or FAIRChem, trained on materials data. Lennard-Jones is a demo for noble gases."),
+        _setting("settings", "Settings",
+                 help="Automatic chooses everything else from the atoms and says why. Custom shows every setting."),
+    ]}
+
+
 def _force_field_sections() -> List[Dict[str, Any]]:
-    """Return the force-field settings every dynamics panel starts with.
+    """Return the force field's own settings.
 
     Returns
     -------
     list[dict]
-        The ``Force field`` section and its advanced part.
+        The Lennard-Jones potential, and where and how a learned model runs.
     """
-    learned = [*_ORB_MODELS, *_FAIRCHEM_MODELS]
+    learned = ["automatic", *_ORB_MODELS, *_FAIRCHEM_MODELS]
     demo = _only("force_field", "lennard-jones", reason="Only the Lennard-Jones demo uses this.")
+    orb = _only("force_field", "automatic", *_ORB_MODELS, reason="Only ORB uses this.")
+    fairchem = _only("force_field", "automatic", *_FAIRCHEM_MODELS, reason="Only FAIRChem uses this.")
     return [{
-        "title": "Force field",
-        "help": "ORB and FAIRChem (uma) are trained on materials data. Lennard-Jones is a demo for noble gases.",
+        "title": "Lennard-Jones",
         "inputs": [
-            _setting("force_field", "Force field"),
-            _setting("device", "Run on", when=_only("force_field", *learned, reason="Lennard-Jones runs on the CPU.")),
             _setting("lj_epsilon_eV", "Well depth", "eV", when=demo),
             _setting("lj_sigma_angstrom", "Atom size", "Å", when=demo),
+            _setting("lj_cutoff_angstrom", "Cutoff", "Å", help="0 uses three times the atom size.", when=[*demo, *_CUSTOM]),
         ],
     }, {
         "title": "Force field, advanced",
         "advanced": True,
         "inputs": [
-            _setting("orb_precision", "ORB precision", when=_only("force_field", *_ORB_MODELS, reason="Only ORB uses this.")),
+            _setting("device", "Run on", help="Automatic uses a graphics card when there is one.",
+                     when=[*_only("force_field", *learned, reason="Lennard-Jones runs on the CPU."), *_CUSTOM]),
+            _setting("orb_precision", "ORB precision", when=[*orb, *_CUSTOM]),
             _setting("orb_weights_file", "ORB weights file", help="Leave empty to download the weights once.",
-                     when=_only("force_field", *_ORB_MODELS, reason="Only ORB uses this.")),
-            _setting("fairchem_task", "FAIRChem task",
-                     when=_only("force_field", *_FAIRCHEM_MODELS, reason="Only FAIRChem uses this.")),
-            _setting("lj_cutoff_angstrom", "Lennard-Jones cutoff", "Å", help="0 uses three times the atom size.", when=demo),
+                     when=[*orb, *_CUSTOM]),
+            _setting("fairchem_task", "FAIRChem task", when=[*fairchem, *_CUSTOM]),
         ],
     }]
 
 
 def _dynamics_sections() -> List[Dict[str, Any]]:
-    """Return the settings of relax, equilibrate and production.
+    """Return the steps, with their settings for whoever wants to set them.
 
     Returns
     -------
     list[dict]
-        One section per step, the rarely changed settings in advanced ones.
+        One section per step. With automatic settings a step is only its
+        on/off switch.
     """
-    relax, equilibrate, production = "relax_structure", "equilibrate_structure", "run_molecular_dynamics"
+    repeat, relax = "repeat_small_cell", "relax_structure"
+    equilibrate, production = "equilibrate_structure", "run_molecular_dynamics"
     npt = _only(f"{equilibrate}.ensemble", "npt", reason="Only NPT controls the pressure.")
+
+    def custom(keyword: str, label: str, unit: str | None = None, *, when: Sequence[Dict[str, Any]] = (),
+               **options: Any) -> Dict[str, Any]:
+        """Return a setting that applies only with custom settings."""
+        return _setting(keyword, label, unit, when=[*_CUSTOM, *when], **options)
+
     return [
-        {"title": "Conditions", "help": "Shared by equilibration and production.", "inputs": [
-            _setting("temperature_K", "Temperature", "K", minimum=0),
-            _setting("timestep_fs", "Timestep", "fs", minimum=0, help="1 fs suits most crystals; use 0.5 fs with hydrogen."),
-            _setting("seed", "Random seed", minimum=0),
+        {"title": "Time", "help": "Shared by equilibration and production.", "inputs": [
+            custom("timestep_fs", "Timestep", "fs", minimum=0, help="1 fs suits most crystals; use 0.5 fs with hydrogen."),
+            custom("seed", "Random seed", minimum=0),
         ]},
+        {"title": "Repeat a small cell", "switch": "repeat_cell",
+         "help": "Repeats a unit cell until its atoms can move independently. Vacuum is never repeated.", "inputs": [
+             custom("smallest_width_angstrom", "Smallest width", "Å", node=repeat, minimum=0),
+         ]},
         {"title": "Relax", "switch": "relax", "help": "Moves the atoms until the forces on them are small.", "inputs": [
-            _setting("max_force_eV_per_angstrom", "Largest force allowed", "eV/Å", node=relax, minimum=0),
-            _setting("max_steps", "Most steps", node=relax, minimum=1),
-            _setting("optimizer", "Optimizer", node=relax),
-            _setting("relax_cell", "Relax the cell too", node=relax),
+            custom("max_force_eV_per_angstrom", "Largest force allowed", "eV/Å", node=relax, minimum=0),
+            custom("max_steps", "Most steps", node=relax, minimum=1),
+            custom("optimizer", "Optimizer", node=relax),
+            custom("relax_cell", "Relax the cell too", node=relax),
         ]},
         {"title": "Equilibrate", "switch": "equilibrate",
-         "help": "Runs until temperature and energy are steady.", "inputs": [
-             _setting("ensemble", "Ensemble", node=equilibrate),
-             _setting("max_steps", "Most steps", node=equilibrate, minimum=1),
-             _setting("if_not_converged", "If it is not steady by then", node=equilibrate),
-             _setting("pressure_bar", "Pressure", "bar", node=equilibrate, when=npt),
-             _setting("bulk_modulus_GPa", "Bulk modulus", "GPa", node=equilibrate, minimum=0, when=npt,
-                      help="Of this material; NPT cannot run without it."),
+         "help": "Runs at the temperature until temperature and energy are steady.", "inputs": [
+             custom("ensemble", "Ensemble", node=equilibrate),
+             custom("max_steps", "Most steps", node=equilibrate, minimum=1),
+             custom("if_not_converged", "If it is not steady by then", node=equilibrate),
+             custom("pressure_bar", "Pressure", "bar", node=equilibrate, when=npt),
+             custom("bulk_modulus_GPa", "Bulk modulus", "GPa", node=equilibrate, minimum=0, when=npt,
+                    help="Of this material; NPT cannot run without it."),
          ]},
-        {"title": "Equilibrate, advanced", "advanced": True,
-         "when": _only("equilibrate", True, reason="Equilibration is off."), "inputs": [
-             _setting("temperature_spread_K", "Temperature spread allowed", "K", node=equilibrate, minimum=0),
-             _setting("temperature_offset_K", "Distance from target allowed", "K", node=equilibrate, minimum=0),
-             _setting("energy_spread", "Relative energy spread allowed", node=equilibrate, minimum=0),
-             _setting("min_steps", "Fewest steps", node=equilibrate, minimum=1),
-             _setting("check_interval", "Steps between checks", node=equilibrate, minimum=1),
-             _setting("friction_per_fs", "Friction", "1/fs", node=equilibrate, minimum=0),
-             _setting("thermostat_time_fs", "Thermostat time", "fs", node=equilibrate, minimum=0, when=npt),
-             _setting("barostat_time_fs", "Barostat time", "fs", node=equilibrate, minimum=0, when=npt),
-         ]},
-        {"title": "Production", "help": "Records the trajectory.", "inputs": [
-            _setting("steps", "Steps", node=production, minimum=1),
-            _setting("save_every", "Save every", "steps", node=production, minimum=1,
-                     help="Frame spacing sets the highest frequency vibrational EELS can show."),
-            _setting("ensemble", "Ensemble", node=production,
-                     help="NVE leaves the vibrations undisturbed; NVT holds the temperature."),
-            _setting("settling_steps", "Steps before the first frame", node=production, minimum=0),
-            _setting("friction_per_fs", "Friction", "1/fs", node=production, minimum=0,
-                     when=_only(f"{production}.ensemble", "nvt", reason="NVE has no friction.")),
+        {"title": "Equilibrate, advanced", "advanced": True, "inputs": [
+            custom(keyword, label, unit, node=equilibrate, minimum=low,
+                   when=[*_only("equilibrate", True, reason="Equilibration is off."), *more])
+            for keyword, label, unit, low, more in (
+                ("temperature_spread_K", "Temperature spread allowed", "K", 0, ()),
+                ("temperature_offset_K", "Distance from target allowed", "K", 0, ()),
+                ("energy_spread", "Relative energy spread allowed", None, 0, ()),
+                ("min_steps", "Fewest steps", None, 1, ()),
+                ("check_interval", "Steps between checks", None, 1, ()),
+                ("friction_per_fs", "Friction", "1/fs", 0, ()),
+                ("thermostat_time_fs", "Thermostat time", "fs", 0, npt),
+                ("barostat_time_fs", "Barostat time", "fs", 0, npt),
+            )
+        ]},
+        {"title": "Record the trajectory", "help": "Production: the frames that are kept.", "inputs": [
+            custom("steps", "Steps", node=production, minimum=1),
+            custom("save_every", "Save every", "steps", node=production, minimum=1,
+                   help="Frame spacing sets the highest frequency vibrational EELS can show."),
+            custom("ensemble", "Ensemble", node=production,
+                   help="NVE leaves the vibrations undisturbed; NVT holds the temperature."),
+            custom("settling_steps", "Steps before the first frame", node=production, minimum=0),
+            custom("friction_per_fs", "Friction", "1/fs", node=production, minimum=0,
+                   when=_only(f"{production}.ensemble", "nvt", reason="NVE has no friction.")),
         ]},
     ]
 
@@ -375,7 +421,7 @@ def step_frontends() -> List[Dict[str, Any]]:
             "panel": "Molecular dynamics", "order": 0,
             "help": "Relaxes the atoms, brings them to temperature, and records a trajectory.",
             "data": structure,
-            "sections": [*dynamics[:-1], {**production, "switch": "production"}],
+            "sections": [_simple_section(purpose=True), *dynamics[:-1], {**production, "switch": "production"}],
             "plots": _dynamics_plots(),
         },
         _multislice_panel(),
@@ -386,6 +432,7 @@ def step_frontends() -> List[Dict[str, Any]]:
             "help": "Runs MD, then propagates every saved frame and Fourier transforms along time (TACAW).",
             "data": structure,
             "sections": [
+                _simple_section(purpose=False),
                 *dynamics,
                 {"title": "Beam and grid", "inputs": [
                     _setting("voltage_eV", "Voltage", "eV", node=propagate, minimum=0),
