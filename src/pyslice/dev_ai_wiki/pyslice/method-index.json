@@ -5814,7 +5814,7 @@
     "signature": "step_frontends()",
     "doc": "Return PySlice's panel declarations.",
     "source_path": "src/pyslice/step_frontends.py",
-    "source_lineno": 393,
+    "source_lineno": 398,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/step_frontends.md",
     "wiki_lineno": 17,
     "wiki_method_lineno": null

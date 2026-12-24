@@ -1246,7 +1246,7 @@
     "name": "step_frontends",
     "qualname": "step_frontends",
     "path": "src/pyslice/step_frontends.py",
-    "source_lineno": 393,
+    "source_lineno": 398,
     "signature": "step_frontends()",
     "doc": "Return PySlice's panel declarations."
   },

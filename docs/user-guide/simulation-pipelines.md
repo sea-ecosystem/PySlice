@@ -47,7 +47,8 @@ convergence: check that a more careful run gives the same answer. The repeated
 cell is also thicker along the beam, so build a sample of the thickness you want
 first.
 
-To set everything yourself, use `"settings": "custom"`. A step's own settings
+To set everything yourself, use `"settings": "custom"` (a panel's **For theory**
+view; **For microscopy** is `"automatic"`). A step's own settings
 are its `default_kwargs`, and are ignored while `settings` is `"automatic"`:
 
 ```python

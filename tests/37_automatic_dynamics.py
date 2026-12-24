@@ -123,4 +123,7 @@ def test_a_simple_panel_asks_only_what_the_operator_knows():
         setting["binding"] or setting["keyword"] for section in panel["sections"] for setting in section["inputs"]
         if all(values[condition["binding"]] in condition["values"] for condition in setting["when"])
     ]
-    assert asked == ["temperature_K", "purpose", "thoroughness", "force_field", "settings"]
+    assert asked == ["temperature_K", "purpose", "thoroughness", "force_field"]
+    assert panel["views"]["binding"] == "settings"
+    assert [(view["value"], view["label"]) for view in panel["views"]["choices"]] == [
+        ("automatic", "For microscopy"), ("custom", "For theory")]

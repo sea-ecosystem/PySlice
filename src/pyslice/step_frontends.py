@@ -91,8 +91,15 @@ def _lines(title: str, node: str, phase: str, unit: str, lines: Sequence[Sequenc
             **({"unit": unit} if unit else {})}
 
 
+#: The switch at the top of every dynamics panel: what PySlice chooses, or everything.
+_VIEWS: Dict[str, Any] = {"binding": "settings", "choices": [
+    {"value": "automatic", "label": "For microscopy",
+     "help": "Asks only what the experiment needs. PySlice chooses the rest from the atoms and says why."},
+    {"value": "custom", "label": "For theory", "help": "Shows every setting of every step, used as you give it."},
+]}
+
 #: A setting the steps choose themselves unless the operator takes over.
-_CUSTOM = _only("settings", "custom", reason="PySlice chooses this from the atoms. Set Settings to custom to change it.")
+_CUSTOM = _only("settings", "custom", reason="PySlice chooses this from the atoms. Switch to For theory to change it.")
 
 
 def _simple_section(purpose: bool) -> Dict[str, Any]:
@@ -109,7 +116,7 @@ def _simple_section(purpose: bool) -> Dict[str, Any]:
     dict
         The first section of every dynamics panel.
     """
-    automatic = _only("settings", "automatic", reason="Custom settings do not use this.")
+    automatic = _only("settings", "automatic", reason="For theory, every setting is given instead.")
     return {"title": "Basics", "inputs": [
         _setting("temperature_K", "Temperature", "K", minimum=0),
         *([_setting("purpose", "Trajectory is for", when=automatic,
@@ -118,8 +125,6 @@ def _simple_section(purpose: bool) -> Dict[str, Any]:
                  help="Quick is for a first look. Careful takes many times longer."),
         _setting("force_field", "Force field",
                  help="Automatic uses ORB or FAIRChem, trained on materials data. Lennard-Jones is a demo for noble gases."),
-        _setting("settings", "Settings",
-                 help="Automatic chooses everything else from the atoms and says why. Custom shows every setting."),
     ]}
 
 
@@ -420,6 +425,7 @@ def step_frontends() -> List[Dict[str, Any]]:
             "target": "molecular_dynamics", "kind": "run-panel", "title": "MD trajectory",
             "panel": "Molecular dynamics", "order": 0,
             "help": "Relaxes the atoms, brings them to temperature, and records a trajectory.",
+            "views": _VIEWS,
             "data": structure,
             "sections": [_simple_section(purpose=True), *dynamics[:-1], {**production, "switch": "production"}],
             "plots": _dynamics_plots(),
@@ -430,6 +436,7 @@ def step_frontends() -> List[Dict[str, Any]]:
             "target": "vibrational_eels_from_md", "kind": "run-panel", "title": "Vibrational EELS in one run",
             "panel": "Molecular dynamics", "order": 1,
             "help": "Runs MD, then propagates every saved frame and Fourier transforms along time (TACAW).",
+            "views": _VIEWS,
             "data": structure,
             "sections": [
                 _simple_section(purpose=False),

@@ -211,6 +211,7 @@ def test_every_panel_setting_exists_in_the_pipeline_it_runs():
         pipeline = getattr(pipeline_factories, target)()
         bindings = set(pipeline._input_binding_names()) | set(pipeline.parameters)
         assert {entry["binding"] for entry in panel["data"]} <= bindings
+        assert panel["views"] is None or panel["views"]["binding"] in bindings
         settings = [setting for section in panel["sections"] for setting in section["inputs"]]
         conditions = [condition for part in [*settings, *panel["sections"]] for condition in part["when"]]
         assert {section["switch"] for section in panel["sections"] if section["switch"]} <= bindings
