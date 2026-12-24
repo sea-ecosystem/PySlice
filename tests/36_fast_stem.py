@@ -71,7 +71,7 @@ def test_a_stopped_run_keeps_the_frames_done():
         eco.set_stop_check(stop)
     record = signal.metadata.Simulation.to_dict()
     assert record["frames"] == 2 and record["stopped_early"]
-    assert reports[1]["values"]["image_change"] > 0 and reports[1]["images"]["adf"].shape == signal.data.shape
+    assert reports[1]["values"]["image_change"] > 0 and reports[1]["images"]["image"].shape == signal.data.shape
 
 
 def test_a_parallel_beam_is_refused():

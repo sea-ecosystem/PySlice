@@ -174,19 +174,68 @@ def test_molecular_dynamics_pipeline_runs_after_a_round_trip_and_switches_off(ar
 
 
 @pytest.mark.parametrize(("choices", "names"), [
-    ({}, ["annular_dark_field"]),
-    ({"atoms": "frozen phonons", "haadf": False, "exit_wave": True}, ["exit_wave"]),
+    ({}, ["ADF 30 to 45 mrad"]),
+    ({"atoms": "frozen phonons", "adf": False, "exit_wave": True}, ["Exit wave"]),
     ({"atoms": "MD trajectory", "diffraction_4dstem": True, "vibrational_eels": True},
-     ["annular_dark_field", "diffraction_4dstem", "vibrational_eels", "sum"]),
+     ["ADF 30 to 45 mrad", "4D-STEM", "Vibrational EELS", "sum"]),
+    ({"adf_2": True, "adf_3": True}, ["ADF 30 to 45 mrad", "ADF 0 to 15 mrad", "ADF 15 to 30 mrad"]),
+    ({"mode": "tem", "adf": False, "tem_image": True, "diffraction_pattern": True}, ["TEM image", "Diffraction"]),
 ])
 def test_multislice_pipeline_returns_only_what_is_switched_on(trajectory, choices, names):
+    choices = dict(choices)
     pipeline = pipeline_factories.multislice()
-    pipeline.parameters = {"adf_inner_mrad": 30.0, "adf_outer_mrad": 45.0}
+    pipeline.parameters = {"adf_inner_mrad": 30.0, "adf_outer_mrad": 45.0, "mode": choices.pop("mode", "multislice")}
     _set(pipeline, "propagate_multislice", voltage_eV=1e5, sampling_angstrom=0.15, slice_thickness_angstrom=2.0, scan_pixels=1)
     _set(pipeline, "frozen phonons", count=2)
     results = pipeline.execute({"structure": trajectory, **choices})
     results = results if isinstance(results, list) else [results]
     assert [result.name.split(" of ")[0] for result in results] == names
+
+
+def _parallel(structure, **settings):
+    """Return the exit waves of a parallel beam."""
+    return steps.propagate_multislice(
+        structure, method="tem", scan_pixels=4, voltage_eV=2e5, sampling_angstrom=0.15, slice_thickness_angstrom=2.0, **settings,
+    )
+
+
+def test_tem_is_one_beam_whatever_the_probe_settings_say(argon):
+    reports = []
+    previous = eco.set_readings_handler(reports.append)
+    try:
+        waves = _parallel(argon, aperture_mrad=30.0, defocus_angstrom=500.0, probe_window_angstrom=5.0)
+    finally:
+        eco.set_readings_handler(previous)
+    record = waves.metadata.Simulation
+    assert waves.data.shape[:3] == (1, 1, 1)
+    assert (record.method, record.aperture_mrad, record.defocus_angstrom, record.probe_window_angstrom) == ("tem", 0, 0, 0)
+    image = steps.tem_image(waves)
+    assert [(axis.name, axis.units) for axis in image.dimensions] == [("x", "Å"), ("y", "Å")]
+    assert np.mean(image.data) == pytest.approx(1.0, abs=0.02)  # the beam's own intensity
+    previews = [report["images"]["image"] for report in reports if report.get("images")]
+    np.testing.assert_allclose(previews[-1], image.data, rtol=1e-4)
+
+
+def test_underfocus_with_spherical_aberration_makes_atoms_dark(argon):
+    waves = _parallel(argon)
+    wavelength_A, cs_mm = 0.02508, 1.0
+    scherzer = 1.2 * np.sqrt(cs_mm * 1e7 * wavelength_A)
+    aperture = 1e3 * 1.5 * (cs_mm * 1e7) ** -0.25 * wavelength_A ** 0.25
+    phase = np.angle(steps.exit_wave(waves).data[0, 0, 0])
+    settings = {"spherical_aberration_mm": cs_mm, "objective_aperture_mrad": aperture}
+    under = steps.tem_image(waves, defocus_angstrom=scherzer, **settings).data
+    assert np.corrcoef(phase.ravel(), under.ravel())[0, 1] < -0.3
+
+
+def test_a_tem_image_refuses_a_scanned_probe(waves):
+    with pytest.raises(ValueError, match="parallel beam"):
+        steps.tem_image(waves)
+
+
+def test_the_diffraction_pattern_is_the_mean_of_4dstem(waves):
+    pattern, scan = steps.diffraction_pattern(waves), steps.diffraction_4dstem(waves)
+    np.testing.assert_allclose(pattern.data, scan.data.mean(axis=(0, 1)))
+    assert [axis.name for axis in pattern.dimensions] == ["kx", "ky"]
 
 
 def test_vibrational_eels_from_md_ends_in_a_spectrum(argon):

@@ -544,12 +544,19 @@ class MultisliceCalculator:
         Returns
         -------
         numpy.ndarray or None
-            The average image now, or ``None`` without an on-the-fly detector.
+            The average image now: from the on-the-fly detector, or for a
+            parallel beam without one the intensity of the exit wave. ``None``
+            when there is neither.
         """
         values = {"frame": frames}
         average = None
         if self.ADF:
             average = self._adf_preview(frames)
+        elif self.aperture == 0 and len(self.probe_positions) == 1 and self.returns_wavefunctions:
+            wave = np.asarray(to_numpy(self.wavefunction_data[0, frames - 1, :, :, -1]))
+            this_frame = np.abs(np.fft.ifft2(np.fft.ifftshift(wave))) ** 2
+            average = this_frame if previous is None else previous + (this_frame - previous) / frames
+        if average is not None:
             size = float(np.sqrt(np.mean(average ** 2)))
             if previous is not None and size > 0:
                 values["image_change"] = 100.0 * float(np.sqrt(np.mean((average - previous) ** 2))) / size
@@ -558,7 +565,7 @@ class MultisliceCalculator:
             fraction=frames / self.n_frames,
             phase="multislice",
             units={"image_change": "%"},
-            images=None if average is None else {"adf": average},
+            images=None if average is None else {"image": average},
         )
         return average
 
@@ -829,7 +836,7 @@ class MultisliceCalculator:
                             seashell.report_readings(
                                 fraction=(frame_idx + chunk_number / len(chunks)) / self.n_frames,
                                 phase="multislice",
-                                images={"adf": self._adf_preview(1)} if filling else None,
+                                images={"image": self._adf_preview(1)} if filling else None,
                             )
 
                     if pbar2 is not None:

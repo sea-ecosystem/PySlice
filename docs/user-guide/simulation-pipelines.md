@@ -74,7 +74,7 @@ pipeline["propagate_multislice"].default_kwargs.update(scan_pixels=16)
 image, diffraction = pipeline.execute({
     "structure": trajectory,
     "atoms": "MD trajectory",       # or "static", "frozen phonons"
-    "diffraction_4dstem": True,     # HAADF is on unless you switch it off
+    "diffraction_4dstem": True,     # the ADF image is on unless you switch it off
 })
 ```
 
@@ -84,15 +84,27 @@ image, diffraction = pipeline.execute({
 | `frozen phonons` | thermal diffuse scattering | independent random displacements |
 | `MD trajectory` | correlated motion, vibrational EELS | the saved MD frames, in order |
 
-Switch each output on or off: `haadf`, `diffraction_4dstem`, `exit_wave`,
-`vibrational_eels`. All are measured from one propagation. Vibrational EELS
-needs evenly spaced MD frames in time order and refuses frozen phonons.
+Choose the beam with the shared parameter `mode`, for example
+`pipeline.parameters = {**pipeline.parameters, "mode": "tem"}`:
 
-`method="prism"` on `propagate_multislice` gives the same answer as
-`"multislice"`. It is faster when the scan has more positions than the aperture
-has plane waves, and it accepts no defocus yet.
+| `mode` | Beam | Detectors to switch on |
+|---|---|---|
+| `multislice` | a scanned probe (STEM) | `adf`, `adf_2`, `adf_3`, `diffraction_4dstem`, `vibrational_eels`, `exit_wave` |
+| `prism` | the same probe, calculated by PRISM | the same |
+| `tem` | one parallel beam; scan and probe settings are ignored | `tem_image`, `diffraction_pattern`, `exit_wave` |
 
-The exit waves are kept in memory. For HAADF over a large scan use
+All detectors are measured from one propagation. `adf` takes its angles from the
+shared parameters `adf_inner_mrad` and `adf_outer_mrad`. Vibrational EELS needs
+evenly spaced MD frames in time order and refuses frozen phonons.
+
+PRISM gives the same answer as multislice. It is faster when the scan has more
+positions than the aperture has plane waves, and it accepts no defocus yet.
+
+`tem_image` applies the objective lens (`defocus_angstrom`,
+`spherical_aberration_mm`, `objective_aperture_mrad`, where 0 is no aperture) to
+the exit wave. The source is fully coherent.
+
+The exit waves are kept in memory. For an ADF image over a large scan use
 `simulate_stem_haadf` instead (see [STEM and 4D-STEM](stem-and-4dstem.md)).
 
 ## A quick image with Fast-STEM

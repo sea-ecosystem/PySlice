@@ -49,9 +49,9 @@
     "name": "annular_dark_field",
     "qualname": "annular_dark_field",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1343,
+    "source_lineno": 1347,
     "signature": "annular_dark_field(exit_waves, inner_mrad, outer_mrad)",
-    "doc": "Sum the exit waves' intensity over an annular detector: a dark-field image."
+    "doc": "Sum the exit waves' intensity over an annular detector: an ADF image."
   },
   {
     "kind": "function",
@@ -211,7 +211,7 @@
     "name": "checkCache",
     "qualname": "checkCache",
     "path": "src/pyslice/multislice/calculators.py",
-    "source_lineno": 951,
+    "source_lineno": 958,
     "signature": "checkCache(cache_file, cache_wavefunctions, b, expected_n_layers, expected_n_probes, mmap)",
     "doc": "Load a compatible cached frame, optionally leaving it mapped on the CPU."
   },
@@ -301,9 +301,18 @@
     "name": "diffraction_4dstem",
     "qualname": "diffraction_4dstem",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1384,
+    "source_lineno": 1392,
     "signature": "diffraction_4dstem(exit_waves)",
     "doc": "Return the diffraction pattern at every probe position: 4D-STEM data."
+  },
+  {
+    "kind": "function",
+    "name": "diffraction_pattern",
+    "qualname": "diffraction_pattern",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 1423,
+    "signature": "diffraction_pattern(exit_waves)",
+    "doc": "Return one diffraction pattern: the mean over the scan and the frames."
   },
   {
     "kind": "class",
@@ -382,7 +391,7 @@
     "name": "exit_wave",
     "qualname": "exit_wave",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1415,
+    "source_lineno": 1563,
     "signature": "exit_wave(exit_waves)",
     "doc": "Return the exit waves in real space, as an ideal microscope would image them."
   },
@@ -418,7 +427,7 @@
     "name": "fast_stem",
     "qualname": "fast_stem",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 285,
+    "source_lineno": 306,
     "signature": "fast_stem()",
     "doc": "Build atoms -> Fast-STEM image."
   },
@@ -715,7 +724,7 @@
     "name": "molecular_dynamics",
     "qualname": "molecular_dynamics",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 130,
+    "source_lineno": 135,
     "signature": "molecular_dynamics()",
     "doc": "Build structure -> repeat -> relax -> equilibrate -> molecular dynamics."
   },
@@ -724,7 +733,7 @@
     "name": "multislice",
     "qualname": "multislice",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 228,
+    "source_lineno": 233,
     "signature": "multislice()",
     "doc": "Build atoms -> propagate -> images, diffraction and spectra."
   },
@@ -1102,7 +1111,7 @@
     "name": "SEDCalculator",
     "qualname": "SEDCalculator",
     "path": "src/pyslice/multislice/calculators.py",
-    "source_lineno": 988,
+    "source_lineno": 995,
     "signature": "class SEDCalculator",
     "doc": "Experimental atomic spectral-energy-density calculator."
   },
@@ -1183,7 +1192,7 @@
     "name": "simulate_fast_stem",
     "qualname": "simulate_fast_stem",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1094,
+    "source_lineno": 1098,
     "signature": "simulate_fast_stem(structure, voltage_eV, aperture_mrad, defocus_angstrom, sampling_angstrom)",
     "doc": "Approximate a dark-field image in seconds: Fast-STEM."
   },
@@ -1201,7 +1210,7 @@
     "name": "simulation_steps",
     "qualname": "simulation_steps",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1522,
+    "source_lineno": 1664,
     "signature": "simulation_steps()",
     "doc": "Return what a catalog says about each step, by function name."
   },
@@ -1246,7 +1255,7 @@
     "name": "step_frontends",
     "qualname": "step_frontends",
     "path": "src/pyslice/step_frontends.py",
-    "source_lineno": 398,
+    "source_lineno": 439,
     "signature": "step_frontends()",
     "doc": "Return PySlice's panel declarations."
   },
@@ -1294,6 +1303,15 @@
     "source_lineno": 526,
     "signature": "class TACAWSpectrumInput",
     "doc": "Input for extracting a k-integrated TACAW spectrum."
+  },
+  {
+    "kind": "function",
+    "name": "tem_image",
+    "qualname": "tem_image",
+    "path": "src/pyslice/pipeline_steps.py",
+    "source_lineno": 1483,
+    "signature": "tem_image(exit_waves, defocus_angstrom, spherical_aberration_mm, objective_aperture_mrad)",
+    "doc": "Form the TEM image of a parallel beam through the objective lens."
   },
   {
     "kind": "function",
@@ -1372,7 +1390,7 @@
     "name": "vibrational_eels",
     "qualname": "vibrational_eels",
     "path": "src/pyslice/pipeline_steps.py",
-    "source_lineno": 1458,
+    "source_lineno": 1600,
     "signature": "vibrational_eels(exit_waves, temperature_K, fold_gain_loss)",
     "doc": "Turn exit waves over time into vibrational EELS (the TACAW method)."
   },
@@ -1381,7 +1399,7 @@
     "name": "vibrational_eels_from_md",
     "qualname": "vibrational_eels_from_md",
     "path": "src/pyslice/pipeline_factories.py",
-    "source_lineno": 320,
+    "source_lineno": 341,
     "signature": "vibrational_eels_from_md()",
     "doc": "Build a structure -> molecular dynamics -> vibrational EELS."
   },

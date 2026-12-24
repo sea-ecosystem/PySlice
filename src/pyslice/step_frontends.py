@@ -269,7 +269,7 @@ def _multislice_plots() -> List[Dict[str, Any]]:
         Two plots of ``propagate_multislice``.
     """
     return [
-        {"title": "HAADF averaged so far", "node": "propagate_multislice", "phase": "multislice", "image": "adf"},
+        {"title": "Image averaged so far", "node": "propagate_multislice", "phase": "multislice", "image": "image"},
         _lines("Change of the image with each frame", "propagate_multislice", "multislice", "%",
                [("image_change", "Change")], x="frame"),
     ]
@@ -331,10 +331,70 @@ def _fast_stem_panel() -> Dict[str, Any]:
             ]},
         ],
         "plots": [
-            {"title": "Image averaged so far", "node": step, "phase": "fast_stem", "image": "adf"},
+            {"title": "Image averaged so far", "node": step, "phase": "fast_stem", "image": "image"},
             _lines("Change of the image with each frame", step, "fast_stem", "%", [("image_change", "Change")], x="frame"),
         ],
     }
+
+
+#: The switch at the top of the Multislice panel.
+_MODES: Dict[str, Any] = {"binding": "mode", "choices": [
+    {"value": "tem", "label": "TEM", "help": "One parallel beam through the whole cell."},
+    {"value": "multislice", "label": "STEM", "help": "A focused probe at every scan position, each propagated by itself."},
+    {"value": "prism", "label": "PRISM", "help": "STEM from shared plane waves: the same answer, faster for many probe "
+                                                 "positions. It cannot use a defocus."},
+]}
+
+#: What belongs to a scanned probe, and what to a parallel beam.
+_SCANNED = _only("mode", "multislice", "prism", reason="A parallel beam is not scanned.")
+_PARALLEL = _only("mode", "tem", reason="Needs a parallel beam.")
+
+
+def _detector_sections() -> List[Dict[str, Any]]:
+    """Return the detectors of the Multislice panel, one section each.
+
+    They share the group ``"Detectors"``, so a host lists them in one table that
+    the operator adds to and removes from.
+
+    Returns
+    -------
+    list[dict]
+        Up to three annular detectors and 4D-STEM for a scanned probe, the
+        image and the diffraction pattern for a parallel beam, and the exit
+        wave and vibrational EELS for both.
+    """
+    annulus = "Bright field from 0, annular bright field inside the convergence angle, dark field outside it."
+    limits = (("inner", "Inner angle"), ("outer", "Outer angle"))
+    annular = [{"title": "ADF", "switch": "adf", "help": annulus, "when": _SCANNED, "inputs": [
+        _setting(f"adf_{side}_mrad", label, "mrad", minimum=0) for side, label in limits]}]
+    annular += [{"title": "ADF", "switch": f"adf_{number}", "help": annulus, "when": _SCANNED, "inputs": [
+        _setting(f"{side}_mrad", label, "mrad", node=f"annular_dark_field_{number}", minimum=0) for side, label in limits
+    ]} for number in (2, 3)]
+    detectors = [
+        *annular,
+        {"title": "4D-STEM", "switch": "diffraction_4dstem", "help": "A diffraction pattern at every probe position.",
+         "when": _SCANNED, "inputs": []},
+        {"title": "Image", "switch": "tem_image", "help": "The TEM image through the objective lens.", "when": _PARALLEL,
+         "inputs": [
+             _setting("defocus_angstrom", "Defocus", "Å", node="tem_image",
+                      help="Positive is underfocus. A thin sample shows almost no contrast at 0."),
+             _setting("spherical_aberration_mm", "Spherical aberration", "mm", node="tem_image", help="0 is a corrected lens."),
+             _setting("objective_aperture_mrad", "Objective aperture", "mrad", node="tem_image", minimum=0,
+                      help="0 is no aperture."),
+         ]},
+        {"title": "Diffraction", "switch": "diffraction_pattern", "help": "The electron diffraction pattern.",
+         "when": _PARALLEL, "inputs": []},
+        {"title": "Exit wave", "switch": "exit_wave", "help": "The complex wave leaving the sample.", "inputs": []},
+        {"title": "Vibrational EELS (TACAW)", "switch": "vibrational_eels",
+         "help": "Fourier transforms the exit waves along time.",
+         "when": _only("atoms", ATOMS_TRAJECTORY, reason="Needs MD frames in time order; frozen phonons have no time axis."),
+         "inputs": [
+             _setting("temperature_K", "Bose correction temperature", "K", node="vibrational_eels", minimum=0,
+                      help="0 leaves the classical intensities."),
+             _setting("fold_gain_loss", "Fold gain onto loss", node="vibrational_eels"),
+         ]},
+    ]
+    return [{**detector, "group": "Detectors"} for detector in detectors]
 
 
 def _multislice_panel() -> Dict[str, Any]:
@@ -345,28 +405,22 @@ def _multislice_panel() -> Dict[str, Any]:
     dict
         The declaration for :func:`pyslice.pipeline_factories.multislice`.
     """
-    frames, propagate = ATOMS_TRAJECTORY, "propagate_multislice"
-    image = _only("haadf", True, reason="The HAADF image is off.")
+    propagate = "propagate_multislice"
     return {
         "target": "multislice", "kind": "run-panel", "title": "Multislice", "panel": "Multislice", "order": 0,
-        "help": "Sends an electron probe through the atoms slice by slice, and measures what comes out.",
+        "help": "Sends the electron beam through the atoms slice by slice, and measures what comes out.",
+        "views": _MODES,
         "data": [{"binding": "structure", "label": "Structure or trajectory", "profile": "atomic-structure"}],
         "sections": [
             _atoms_section(),
-            {"title": "Engine", "inputs": [
-                _setting("method", "Engine", node=propagate,
-                         help="PRISM gives the same answer from shared plane waves. It is faster for many probe "
-                              "positions, and cannot use a defocus."),
-            ]},
             {"title": "Beam", "inputs": [
                 _setting("voltage_eV", "Voltage", "eV", node=propagate, minimum=0),
-                _setting("aperture_mrad", "Convergence angle", "mrad", node=propagate, minimum=0,
-                         help="0 is a parallel beam."),
+                _setting("aperture_mrad", "Convergence angle", "mrad", node=propagate, minimum=0, when=_SCANNED),
                 _setting("defocus_angstrom", "Defocus", "Å", node=propagate,
-                         when=_only(f"{propagate}.method", "multislice", reason="PRISM does not support defocus yet.")),
+                         when=_only("mode", "multislice", reason="PRISM does not support defocus yet.")),
+                _setting("scan_pixels", "Probe positions per side", node=propagate, minimum=1, when=_SCANNED),
             ]},
-            {"title": "Scan and grid", "inputs": [
-                _setting("scan_pixels", "Probe positions per side", node=propagate, minimum=1),
+            {"title": "Grid", "inputs": [
                 _setting("sampling_angstrom", "Pixel size of the wave", "Å", node=propagate, minimum=0),
                 _setting("slice_thickness_angstrom", "Slice thickness", "Å", node=propagate, minimum=0),
             ]},
@@ -374,22 +428,9 @@ def _multislice_panel() -> Dict[str, Any]:
                 _setting("max_angle_mrad", "Largest angle kept", "mrad", node=propagate, minimum=0, help="0 keeps every angle."),
                 _setting("probe_window_angstrom", "Probe window", "Å", node=propagate, minimum=0,
                          help="0 propagates each probe through the whole cell.",
-                         when=_only(f"{propagate}.method", "multislice", reason="PRISM has no probe window.")),
+                         when=_only("mode", "multislice", reason="Only a probe that is propagated by itself has a window.")),
             ]},
-            {"title": "HAADF image", "switch": "haadf", "inputs": [
-                _setting("adf_inner_mrad", "Inner angle", "mrad", minimum=0),
-                _setting("adf_outer_mrad", "Outer angle", "mrad", minimum=0),
-            ]},
-            {"title": "4D-STEM", "switch": "diffraction_4dstem", "help": "A diffraction pattern at every probe position.", "inputs": []},
-            {"title": "Exit wave", "switch": "exit_wave", "help": "The complex wave leaving the sample.", "inputs": []},
-            {"title": "Vibrational EELS (TACAW)", "switch": "vibrational_eels",
-             "help": "Fourier transforms the exit waves along time.",
-             "when": _only("atoms", frames, reason="Needs MD frames in time order; frozen phonons have no time axis."),
-             "inputs": [
-                 _setting("temperature_K", "Bose correction temperature", "K", node="vibrational_eels", minimum=0,
-                          help="0 leaves the classical intensities."),
-                 _setting("fold_gain_loss", "Fold gain onto loss", node="vibrational_eels"),
-             ]},
+            *_detector_sections(),
         ],
         "plots": _multislice_plots(),
     }

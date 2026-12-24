@@ -131,7 +131,7 @@ def fast_stem_image(
         if previous is not None and size > 0:
             values["image_change"] = 100.0 * float(np.sqrt(np.mean((average - previous) ** 2))) / size
         seashell.report_readings(
-            values, fraction=done / len(frames), phase="fast_stem", units={"image_change": "%"}, images={"adf": average},
+            values, fraction=done / len(frames), phase="fast_stem", units={"image_change": "%"}, images={"image": average},
         )
         previous = average
         if done < len(frames) and seashell.stop_requested():

@@ -47,6 +47,11 @@ _CHOICE_PARAMETERS: Dict[str, Any] = {"settings": "automatic", "purpose": "image
 #: The detector, shared by the running preview and the final image.
 _DETECTOR_PARAMETERS: Dict[str, Any] = {"adf_inner_mrad": 60.0, "adf_outer_mrad": 150.0}
 
+#: More annular detectors on the same waves, off by default: bright field, then annular bright field.
+_MORE_ANNULAR_DETECTORS: Dict[str, Dict[str, float]] = {
+    "adf_2": {"inner_mrad": 0.0, "outer_mrad": 15.0}, "adf_3": {"inner_mrad": 15.0, "outer_mrad": 30.0},
+}
+
 
 def _step(name: str, *, alias: str | None = None, output: bool = False, switch: Dict[str, Any] | None = None,
           parameters: Dict[str, str] | None = None, **settings: Any) -> Any:
@@ -231,12 +236,19 @@ def multislice() -> Any:
     ::
 
         structure -> atoms: static | frozen phonons | MD trajectory
-                  -> propagate_multislice -> annular_dark_field [haadf=true]
-                                          -> diffraction_4dstem [diffraction_4dstem=false]
-                                          -> exit_wave          [exit_wave=false]
-                                          -> Vibrational EELS   [vibrational_eels=false]
+                  -> propagate_multislice -> annular_dark_field   [adf=true]
+                                          -> annular_dark_field_2 [adf_2=false]
+                                          -> annular_dark_field_3 [adf_3=false]
+                                          -> diffraction_4dstem   [diffraction_4dstem=false]
+                                          -> tem_image            [tem_image=false]
+                                          -> diffraction_pattern  [diffraction_pattern=false]
+                                          -> exit_wave            [exit_wave=false]
+                                          -> Vibrational EELS     [vibrational_eels=false]
 
-    One propagation serves every output.
+    One propagation serves every detector. The parameter ``mode`` is the
+    propagation's ``method``: ``"multislice"`` (STEM), ``"prism"`` or ``"tem"``.
+    The annular detectors and 4D-STEM belong to a scanned probe, the TEM image
+    to ``"tem"``.
 
     Returns
     -------
@@ -256,29 +268,38 @@ def multislice() -> Any:
     """
     atoms = _atoms_choice()
     propagate = _step(
-        "propagate_multislice", parameters={"preview_inner_mrad": "adf_inner_mrad", "preview_outer_mrad": "adf_outer_mrad"},
+        "propagate_multislice", parameters={"method": "mode", "preview_inner_mrad": "adf_inner_mrad", "preview_outer_mrad": "adf_outer_mrad"},
     )
-    image = _step("annular_dark_field", output=True, switch={"variable": "haadf", "default": True},
+    image = _step("annular_dark_field", output=True, switch={"variable": "adf", "default": True},
                   parameters={"inner_mrad": "adf_inner_mrad", "outer_mrad": "adf_outer_mrad"})
+    annular = [image, *(
+        _step("annular_dark_field", alias=f"annular_dark_field_{switch[-1]}", output=True,
+              switch={"variable": switch, "default": False}, **angles)
+        for switch, angles in _MORE_ANNULAR_DETECTORS.items()
+    )]
+    parallel = [_step(name, output=True, switch={"variable": name, "default": False})
+                for name in ("tem_image", "diffraction_pattern")]
     diffraction = _step("diffraction_4dstem", output=True, switch={"variable": "diffraction_4dstem", "default": False})
     wave = _step("exit_wave", output=True, switch={"variable": "exit_wave", "default": False})
     spectrum = _vibrational_spectrum(default=False)
     transform = spectrum.nodes[0]
+    detectors = [*annular, diffraction, *parallel, wave]
     pipeline = _pipeline(
-        "multislice", [atoms, propagate, image, diffraction, wave, spectrum],
-        "Propagate a probe through static atoms, frozen phonons or MD frames, and measure (PySlice).",
-        "Chooses the atoms, propagates every frame by multislice or PRISM, and measures a HAADF image, 4D-STEM "
-        "data, the exit wave or vibrational EELS from the same exit waves. An output that is off is not computed.",
-        ["HAADF, 4D-STEM, HRTEM or vibrational EELS of a known structure.",
+        "multislice", [atoms, propagate, *detectors, spectrum],
+        "Propagate a probe or a parallel beam through static atoms, frozen phonons or MD frames, and measure (PySlice).",
+        "Chooses the atoms, propagates every frame as STEM, STEM with PRISM, or TEM, and measures ADF images, "
+        "4D-STEM data, a TEM image, a diffraction pattern, the exit wave or vibrational EELS from the same exit "
+        "waves. A detector that is off is not computed.",
+        ["ADF, 4D-STEM, HRTEM, diffraction or vibrational EELS of a known structure.",
          "Several measurements that must come from the same simulation."],
         ["HAADF over a large scan: simulate_stem_haadf keeps no exit waves."],
     )
     pipeline.bind_input(propagate, name="chosen_atoms")
-    for measured in (image, diffraction, wave, transform):
+    for measured in (*detectors, transform):
         pipeline.connect(propagate, measured)
-    for measured in (image, diffraction, wave):
+    for measured in detectors:
         pipeline.set_output_policy(measured, store_output=True)
-    pipeline.parameters = dict(_DETECTOR_PARAMETERS)
+    pipeline.parameters = {"mode": "multislice", **_DETECTOR_PARAMETERS}
     return pipeline
 
 
