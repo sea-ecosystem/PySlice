@@ -95,13 +95,13 @@ def _lines(title: str, node: str, phase: str, unit: str, lines: Sequence[Sequenc
 
 #: The switch at the top of every dynamics panel: what PySlice chooses, or everything.
 _VIEWS: Dict[str, Any] = {"binding": "settings", "choices": [
-    {"value": "automatic", "label": "For microscopy",
+    {"value": "automatic", "label": "Guided",
      "help": "Asks only what the experiment needs. PySlice chooses the rest from the atoms and says why."},
-    {"value": "custom", "label": "For theory", "help": "Shows every setting of every step, used as you give it."},
+    {"value": "custom", "label": "Manual", "help": "Shows every setting of every step, used as you give it."},
 ]}
 
 #: A setting the steps choose themselves unless the operator takes over.
-_CUSTOM = _only("settings", "custom", reason="PySlice chooses this from the atoms. Switch to For theory to change it.")
+_CUSTOM = _only("settings", "custom", reason="PySlice chooses this from the atoms. Switch to Manual to change it.")
 
 
 def _simple_section(purpose: bool) -> Dict[str, Any]:
@@ -118,7 +118,7 @@ def _simple_section(purpose: bool) -> Dict[str, Any]:
     dict
         The first section of every dynamics panel.
     """
-    automatic = _only("settings", "automatic", reason="For theory, every setting is given instead.")
+    automatic = _only("settings", "automatic", reason="In Manual, every setting is given instead.")
     return {"title": "Basics", "inputs": [
         _setting("temperature_K", "Temperature", "K", minimum=0),
         *([_setting("purpose", "Trajectory is for", when=automatic,

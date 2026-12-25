@@ -126,4 +126,4 @@ def test_a_simple_panel_asks_only_what_the_operator_knows():
     assert asked == ["temperature_K", "purpose", "thoroughness", "force_field"]
     assert panel["views"]["binding"] == "settings"
     assert [(view["value"], view["label"]) for view in panel["views"]["choices"]] == [
-        ("automatic", "For microscopy"), ("custom", "For theory")]
+        ("automatic", "Guided"), ("custom", "Manual")]
