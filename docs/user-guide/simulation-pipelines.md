@@ -89,8 +89,8 @@ Choose the beam with the shared parameter `beam`, for example
 
 | `beam` | Beam | Detectors to switch on |
 |---|---|---|
-| `stem` | a focused, scanned probe | `adf`, `adf_2`, `adf_3`, `diffraction_4dstem`, `lacbed`, `midgley`, `midgley_eels`, `vibrational_eels`, `exit_wave` |
-| `tem` | one parallel beam; scan and probe settings are ignored | `tem_image`, `diffraction_pattern`, `vibrational_eels`, `exit_wave` |
+| `stem` | a focused, scanned probe | `adf`, `bf`, `segmented`, `camera`, `image_camera`, `exit_wave` |
+| `tem` | one parallel beam; scan and probe settings are ignored | `camera`, `image_camera`, `exit_wave` |
 
 The scan is set on `propagate_multislice`:
 
@@ -100,32 +100,42 @@ The scan is set on `propagate_multislice`:
 | `scan_pixels`, `scan_pixels_y` | probe positions along x and y; with a field of view, pixels are square and the height follows |
 | `scan_rotation_deg` | turns the scan about its center |
 
-`diffraction_4dstem` and `diffraction_pattern` record on a camera. Set its pixels
-and their size with the shared parameters `camera_pixels` and `camera_pixel_mrad`
-(`tem_camera_pixels` and `tem_camera_pixel_mrad` for a parallel beam). It covers
-angles up to half its width: 64 pixels of 2 mrad reach 64 mrad. With 0 pixels the
-patterns keep the calculated samples.
+The detectors are those of a microscope:
+
+| Switch | Detector | Its settings |
+|---|---|---|
+| `adf`, `bf` | annular, over a range of angles | `adf_inner_mrad`, `adf_outer_mrad`, `bf_inner_mrad`, `bf_outer_mrad` |
+| `segmented` | an annular detector cut in equal segments, for example for DPC | `segmented_inner_mrad`, `segmented_outer_mrad`; `segments`, `rings` and `rotation_deg` on the node |
+| `camera` | a camera in reciprocal space: diffraction, one pattern for each probe position | `camera_pixels`, `camera_pixel_mrad` |
+| `image_camera` | a camera in real space: the image plane | `image_camera_pixels`, `image_camera_pixel_angstrom` |
+| `exit_wave` | none: the complex wave itself | |
+
+A camera in reciprocal space covers angles up to half its width: 64 pixels of 2 mrad
+reach 64 mrad. In real space it covers its whole width: 256 pixels of 0.1 Å are
+25.6 Å. With 0 pixels a camera keeps the calculated samples.
+
+Either camera can resolve energy. Set the choice `camera_energy` or
+`image_camera_energy` to `"resolved"`. This is vibrational EELS (TACAW), so it needs
+MD frames.
 
 `sampling_angstrom` is the pixel size of the calculated wave, not of the scan. At
 0, the default here, it is worked out from the largest angle any switched-on
 detector needs, and is never coarser than 0.05 Å.
 
-All detectors are measured from one propagation. `adf` and `adf_2` are on unless
-you switch them off: a dark-field image, and a bright-field image from 0 to
-15 mrad. `adf` takes its angles from the
-shared parameters `adf_inner_mrad` and `adf_outer_mrad`. Vibrational EELS needs
-evenly spaced MD frames in time order and refuses frozen phonons. It returns the
-intensity against frequency and scattering vector, for each probe position when
-there is more than one, and the spectrum summed over scattering vector.
+All detectors are measured from one propagation. `adf` and `bf` are on unless you
+switch them off. Energy resolution needs evenly spaced MD frames in time order and
+refuses frozen phonons. It returns the intensity against frequency and scattering
+vector or position, for each probe position when there is more than one, and the
+spectrum summed over the camera.
 
 The probe can be calculated two ways, with `propagate_multislice`'s `method`:
 `multislice` or `prism`. PRISM gives the same answer. It is faster when the scan
 has more positions than the aperture has plane waves, and it accepts no defocus
 yet.
 
-`tem_image` applies the objective lens (`defocus_angstrom`,
-`spherical_aberration_mm`, `objective_aperture_mrad`, where 0 is no aperture) to
-the exit wave. The source is fully coherent.
+The lens in front of `image_camera` is the step `waves_in_image_plane`
+(`defocus_angstrom`, `spherical_aberration_mm`, `objective_aperture_mrad`, where 0
+is no aperture). The source is fully coherent.
 
 The exit waves are kept in memory. For an ADF image over a large scan use
 `simulate_stem_haadf` instead (see [STEM and 4D-STEM](stem-and-4dstem.md)).
@@ -135,21 +145,20 @@ The exit waves are kept in memory. For an ADF image over a large scan use
 Both use a convergent probe focused below the sample (a negative defocus), so
 each direction of the beam crosses a different part of the sample.
 
-| Technique | Switch | What is recorded |
+| Technique | Optics | Detector |
 |---|---|---|
-| LACBED | `lacbed` | the angles of one beam alone, passed by a small aperture where the probe focuses, so discs wider than the Bragg angle do not overlap |
-| Midgley | `midgley` | the real-space plane where the probe focuses. Beams scattered by the sample arrive at separate points there, so position reads as scattering angle, with very fine angular resolution |
-| Midgley vibrational EELS | `midgley_eels` | the same plane at each vibrational frequency, from MD frames |
+| LACBED | `selected_area_aperture`: a small aperture where the probe focuses passes one beam alone, so discs wider than the Bragg angle do not overlap | `camera` |
+| Midgley | the real-space camera's lens is focused on the plane where the probe focuses. Beams scattered by the sample arrive at separate points there, so position reads as scattering angle, with very fine angular resolution | `image_camera`, with `image_camera_energy` `"resolved"` for the energy against angle (MD frames only) |
 
 ```python
 pipeline = multislice()
 pipeline.parameters = {**pipeline.parameters, "aperture_mrad": 10.0, "defocus_angstrom": -1000.0}
 pipeline["propagate_multislice"].default_kwargs.update(scan_pixels=1, scan_pixels_y=1)
-pattern = pipeline.execute({"structure": structure, "widen_cell": True, "adf": False, "adf_2": False, "midgley": True})
+pattern = pipeline.execute({"structure": structure, "widen_cell": True, "adf": False, "bf": False, "image_camera": True})
 ```
 
 The LACBED aperture passes the direct beam. To pass a Bragg beam, set
-`beam_angle_x_mrad` and `beam_angle_y_mrad` on `select_in_crossover_plane` to that
+`beam_angle_x_mrad` and `beam_angle_y_mrad` on `selected_area_aperture` to that
 beam's scattering angle, twice its Bragg angle.
 
 A defocused probe is wide: about twice the convergence angle times the defocus.

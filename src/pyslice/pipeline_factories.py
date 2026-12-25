@@ -19,7 +19,7 @@ group. The GUI a host draws for them is declared in
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Sequence
+from typing import Any, Dict, Sequence, Tuple
 
 from .data import seashell
 
@@ -56,16 +56,20 @@ _BEAM_PARAMETERS: Dict[str, Any] = {
 #: The detector, shared by the running preview and the final image.
 _DETECTOR_PARAMETERS: Dict[str, Any] = {"adf_inner_mrad": 60.0, "adf_outer_mrad": 150.0}
 
-#: More annular detectors on the same waves: bright field, on like the ADF, then annular bright field.
+#: The bright-field detector, on like the ADF, and the segmented one.
 _MORE_ANNULAR_DETECTORS: Dict[str, Any] = {
-    "adf_2_inner_mrad": 0.0, "adf_2_outer_mrad": 15.0, "adf_3_inner_mrad": 15.0, "adf_3_outer_mrad": 30.0,
+    "bf_inner_mrad": 0.0, "bf_outer_mrad": 15.0, "segmented_inner_mrad": 0.0, "segmented_outer_mrad": 30.0,
 }
 
-#: The cameras of 4D-STEM and of TEM diffraction. Shared, like every angle, so that the propagation
-#: can choose pixels that hold them.
+#: The camera in reciprocal space, and in real space. Shared, like every angle, so that the
+#: propagation can choose pixels that hold them, and each has the same pixels with and without energy resolution.
 _CAMERA_PARAMETERS: Dict[str, Any] = {
-    "camera_pixels": 64, "camera_pixel_mrad": 2.0, "tem_camera_pixels": 256, "tem_camera_pixel_mrad": 0.5,
+    "camera_pixels": 64, "camera_pixel_mrad": 2.0, "image_camera_pixels": 256, "image_camera_pixel_angstrom": 0.1,
 }
+
+#: What a camera's energy choice offers, in its order.
+ENERGY_ALL = "not resolved"
+ENERGY_RESOLVED = "resolved"
 
 
 def _step(name: str, *, alias: str | None = None, output: bool = False, switch: Dict[str, Any] | None = None,
@@ -193,60 +197,54 @@ def molecular_dynamics() -> Any:
     return pipeline
 
 
-def _vibrational_spectrum(switch: str, *before: Any) -> Any:
-    """Return TACAW and its summed spectrum as one switched part, off by default.
-
-    Parameters
-    ----------
-    switch : str
-        The variable that turns it on.
-    *before : PipelineNode
-        Steps the exit waves pass first, in order.
-
-    Returns
-    -------
-    Pipeline
-        The transform, called ``<switch>_transform``, and ``spectrum``, both
-        returned. The pipeline that holds it connects the exit waves to its first node.
-    """
-    transform = _step("vibrational_eels", alias=f"{switch}_transform", output=True)
-    total = seashell.eco_node("sum")
-    total.alias = "spectrum" if switch == "vibrational_eels" else f"{switch}_spectrum"
-    # Over the scattering vector, the last two axes, with or without a scan.
-    total.set_attributes(default_kwargs={**(total.default_kwargs or {}), "dims": [-2, -1]}, return_output=True)
-    total.short_description = "Sum over all scattering angles: one spectrum at each probe position."
-    name = "Midgley vibrational EELS" if before else "Vibrational EELS"
-    return _part(name, "Vibrational EELS at every position and angle, and its summed spectrum.", switch,
-                 [*before, transform, total], kept=(transform, total))
-
-
-def _part(name: str, short: str, switch: str, steps: Sequence[Any], kept: Sequence[Any]) -> Any:
-    """Return steps in a row as one nested pipeline with a switch, off by default.
+def _camera(name: str, short: str, switch: str, pixel: str, *before: Any) -> Tuple[Any, Sequence[Any]]:
+    """Return a camera, with or without energy resolution, as one switched part, off by default.
 
     Parameters
     ----------
     name, short : str
         Its name and one-line description.
     switch : str
-        The variable that turns it on.
-    steps : Sequence[PipelineNode]
-        The steps, each reading the one before.
-    kept : Sequence[PipelineNode]
-        Those whose result the run stores.
+        The variable that turns it on, and the start of its parameters.
+        ``<switch>_energy`` chooses whether energies are told apart.
+    pixel : str
+        The shared parameter that holds its pixel size.
+    *before : PipelineNode
+        Steps the waves pass first, in order.
 
     Returns
     -------
-    Pipeline
-        The part. The pipeline that holds it connects its first step.
+    tuple[Pipeline, Sequence[PipelineNode]]
+        The part, and those of its steps that read the waves. The pipeline that
+        holds it connects them.
     """
-    part = seashell.build_pipeline(nodes=list(steps), name=name)
+    shared = {"camera_pixels": f"{switch}_pixels", "camera_pixel_size": pixel}
+    frames = _step("camera_frames", alias=ENERGY_ALL, output=True, parameters=shared)
+    transform = _step("vibrational_eels", alias=f"{switch}_eels", output=True, parameters=shared)
+    total = seashell.eco_node("sum")
+    total.alias = f"{switch}_spectrum"
+    # Over the camera, the last two axes, with or without a scan.
+    total.set_attributes(default_kwargs={**(total.default_kwargs or {}), "dims": [-2, -1]}, return_output=True)
+    total.short_description = "Sum over the camera: one spectrum at each probe position."
+    resolved = seashell.build_pipeline(nodes=[transform, total], name=ENERGY_RESOLVED)
+    resolved.short_description = "Vibrational EELS in every camera pixel, and its summed spectrum. Needs MD frames in time order."
+    resolved.connect(transform, total)
+    readers = [frames, transform]
+    energy = seashell.build_pipeline(
+        nodes=[frames, resolved], name=f"{name}, energy", choose={"variable": f"{switch}_energy", "default": ENERGY_ALL},
+    )
+    energy.short_description = "All energies in one frame, or a frame at each energy."
+    for step in (transform, total):
+        resolved.set_output_policy(step, store_output=True)
+    energy.set_output_policy(frames, store_output=True)
+    part = seashell.build_pipeline(nodes=[*before, energy], name=name)
     part.short_description = short
-    for source, target in zip(steps, steps[1:]):
+    for source, target in zip(before, before[1:]):
         part.connect(source, target)
-    for step in kept:
-        part.set_output_policy(step, store_output=True)
+    for reader in readers if before else []:
+        part.connect(before[-1], reader)
     part.switch = {"variable": switch, "default": False}
-    return part
+    return part, before[:1] or readers
 
 
 def _atoms_choice() -> Any:
@@ -288,41 +286,34 @@ def _full_calculation() -> Any:
             seashell.pipeline_parameter(name) for name in (*_DETECTOR_PARAMETERS, *_MORE_ANNULAR_DETECTORS) if "outer" in name
         ],
         cameras=[
-            [seashell.pipeline_parameter(f"{camera}_{part}") for part in ("pixels", "pixel_mrad")]
-            for camera in ("camera", "tem_camera")
+            [seashell.pipeline_parameter(name) for name in ("camera_pixels", "camera_pixel_mrad")],
         ],
         parameters={**beam, "preview_inner_mrad": "adf_inner_mrad", "preview_outer_mrad": "adf_outer_mrad"},
     )
     propagate.input_refs = ["chosen_atoms"]
-    detectors = [_step("annular_dark_field", output=True, switch={"variable": "adf", "default": True},
-                       parameters={"inner_mrad": "adf_inner_mrad", "outer_mrad": "adf_outer_mrad"})]
-    detectors += [
-        _step("annular_dark_field", alias=f"annular_dark_field_{number}", output=True,
-              switch={"variable": f"adf_{number}", "default": number == 2},
-              parameters={f"{side}_mrad": f"adf_{number}_{side}_mrad" for side in ("inner", "outer")})
-        for number in (2, 3)
+    aperture = _step("select_in_crossover_plane", alias="selected_area_aperture",
+                     switch={"variable": "selected_area_aperture", "default": False})
+    detectors = [
+        _step("annular_dark_field", output=True, switch={"variable": "adf", "default": True},
+              parameters={"inner_mrad": "adf_inner_mrad", "outer_mrad": "adf_outer_mrad"}),
+        _step("annular_dark_field", alias="bright_field", output=True, switch={"variable": "bf", "default": True},
+              parameters={"inner_mrad": "bf_inner_mrad", "outer_mrad": "bf_outer_mrad"}),
+        _step("segmented_detector", output=True, switch={"variable": "segmented", "default": False},
+              parameters={"inner_mrad": "segmented_inner_mrad", "outer_mrad": "segmented_outer_mrad"}),
+        _step("exit_wave", output=True, switch={"variable": "exit_wave", "default": False}),
     ]
-    cameras = {"diffraction_4dstem": "camera", "diffraction_pattern": "tem_camera"}
-    detectors += [
-        _step(name, output=True, switch={"variable": name, "default": False}, parameters={
-            f"camera_{part}": f"{cameras[name]}_{part}" for part in ("pixels", "pixel_mrad") if name in cameras
-        })
-        for name in ("diffraction_4dstem", "tem_image", "diffraction_pattern", "exit_wave")
-    ]
-    lacbed = _step("diffraction_pattern", alias="lacbed_pattern", output=True)
-    midgley = _step("diffraction_pattern", alias="midgley_pattern", output=True)
-    parts = [
-        _part("LACBED", "The pattern of one beam alone, wider than the Bragg angle.", "lacbed",
-              [_step("select_in_crossover_plane"), lacbed], kept=(lacbed,)),
-        _part("Midgley", "Diffraction read in the plane where the raised probe comes to its focus.", "midgley",
-              [_step("read_angles_in_crossover_plane", alias="midgley_plane"), midgley], kept=(midgley,)),
-        _vibrational_spectrum("vibrational_eels"),
-        _vibrational_spectrum("midgley_eels", _step("read_angles_in_crossover_plane", alias="midgley_eels_plane")),
-    ]
-    full = seashell.build_pipeline(nodes=[propagate, *detectors, *parts], name=CALCULATION_FULL)
+    reciprocal, diffraction = _camera(
+        "Camera, reciprocal space", "Diffraction at every probe position.", "camera", "camera_pixel_mrad",
+    )
+    real, image = _camera(
+        "Camera, real space", "The image plane: the TEM image, or Midgley's plane under a raised probe.", "image_camera",
+        "image_camera_pixel_angstrom", _step("waves_in_image_plane"),
+    )
+    full = seashell.build_pipeline(nodes=[propagate, aperture, *detectors, reciprocal, real], name=CALCULATION_FULL)
     full.short_description = "Propagates through the atoms slice by slice, and measures the exit waves."
-    for first in (*detectors, *(part.nodes[0] for part in parts)):
-        full.connect(propagate, first)
+    full.connect(propagate, aperture)
+    for first in (*detectors, *diffraction, *image):
+        full.connect(aperture, first)
     for measured in detectors:
         full.set_output_policy(measured, store_output=True)
     return full
@@ -336,23 +327,23 @@ def multislice() -> Any:
         structure -> widen_cell [widen_cell=false] -> atoms: static | frozen phonons | MD trajectory
                   -> calculation: full | Fast-STEM
 
-        full: propagate_multislice -> annular_dark_field   [adf=true]
-                                   -> annular_dark_field_2 [adf_2=true]
-                                   -> annular_dark_field_3 [adf_3=false]
-                                   -> diffraction_4dstem   [diffraction_4dstem=false]
-                                   -> tem_image            [tem_image=false]
-                                   -> diffraction_pattern  [diffraction_pattern=false]
-                                   -> exit_wave            [exit_wave=false]
-                                   -> LACBED               [lacbed=false]
-                                   -> Midgley              [midgley=false]
-                                   -> Vibrational EELS     [vibrational_eels=false]
-                                   -> Midgley vib. EELS    [midgley_eels=false]
+        full: propagate_multislice -> select_in_crossover_plane [selected_area_aperture=false]
+                -> annular_dark_field       [adf=true]
+                -> bright_field             [bf=true]
+                -> segmented_detector       [segmented=false]
+                -> camera, reciprocal space [camera=false]        camera_energy: not resolved | resolved
+                -> waves_in_image_plane
+                     -> camera, real space  [image_camera=false]  image_camera_energy: not resolved | resolved
+                -> exit_wave                [exit_wave=false]
 
-    One propagation serves every detector, scanning 10 Å with 16 x 16 pixels.
-    Its own pixel follows from the largest angle among the detectors. The parameter ``beam`` is ``"stem"``
-    or ``"tem"``. The annular detectors, 4D-STEM, LACBED and Midgley belong to a
-    focused probe, the TEM image to a parallel beam. Fast-STEM gives its own
-    image and no detector.
+    The detectors are those of an instrument, and a technique is a beam with some
+    of them: SCBED, SNBED and LACBED use the camera in reciprocal space,
+    LACBED behind the selected-area aperture, and Midgley's geometry the camera in
+    real space. One propagation serves every detector, scanning 10 Å with
+    16 x 16 pixels. Its own pixel follows from the largest angle among the
+    detectors. The parameter ``beam`` is ``"stem"`` or ``"tem"``; the annular and
+    segmented detectors and the aperture belong to a focused probe. Fast-STEM
+    gives its own image and no detector.
 
     Returns
     -------
@@ -383,9 +374,9 @@ def multislice() -> Any:
     pipeline = _pipeline(
         "multislice", [widen, atoms, calculation],
         "Send a probe or a parallel beam through static atoms, frozen phonons or MD frames, and measure (PySlice).",
-        "Chooses the atoms, propagates every frame as STEM or TEM, and measures ADF images, 4D-STEM data, a TEM image, "
-        "diffraction, LACBED, Midgley's angle-resolved geometry, the exit wave or vibrational EELS from the same exit "
-        "waves. A detector that is off is not computed. Fast-STEM approximates a dark-field image instead.",
+        "Chooses the atoms, propagates every frame as STEM or TEM, and measures with ADF, bright-field and "
+        "segmented detectors, a camera in reciprocal or real space, with or without energy resolution, and the exit "
+        "wave. A detector that is off is not computed. Fast-STEM approximates a dark-field image instead.",
         ["ADF, 4D-STEM, HRTEM, diffraction, LACBED or vibrational EELS of a known structure.",
          "Several measurements that must come from the same simulation."],
         ["HAADF over a large scan: simulate_stem_haadf keeps no exit waves."],

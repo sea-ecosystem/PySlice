@@ -3,8 +3,8 @@
   "namespace": "pyslice",
   "version": "0.1.0",
   "wiki_schema_version": "1.0",
-  "last_updated": "2026-12-24",
-  "source_commit": "fbd7f84",
+  "last_updated": "2026-12-25",
+  "source_commit": "8cd49ef",
   "entry_point": "index.md",
   "depends_on": []
 }

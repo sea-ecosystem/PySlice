@@ -1067,7 +1067,7 @@ def propagate_multislice(
         only to choose the pixel when ``sampling_angstrom`` is 0.
     cameras : Sequence[Sequence[float]], optional
         ``(pixels, pixel in mrad)`` of each camera that will measure them, as in
-        :func:`diffraction_4dstem`. Used likewise.
+        :func:`camera_frames`. Used likewise.
 
     Returns
     -------
@@ -1086,7 +1086,7 @@ def propagate_multislice(
 
     See Also
     --------
-    annular_dark_field, diffraction_4dstem, tem_image, diffraction_pattern, exit_wave, vibrational_eels : What to measure from it.
+    annular_dark_field, segmented_detector, camera_frames, exit_wave, vibrational_eels : What to measure from it.
     pyslice.nodes.simulate_stem_haadf : HAADF without keeping the waves.
     """
     from .data.atomic_structure import atomic_structure_to_trajectory
@@ -1373,7 +1373,7 @@ def _scattering_axes(kxs: np.ndarray, kys: np.ndarray) -> list:
     ]
 
 
-def _read_exit_waves(exit_waves: Any) -> Any:
+def _read_exit_waves(exit_waves: Any, image_plane: bool = False) -> Any:
     """Return the Signal :func:`propagate_multislice` made as PySlice's ``WFData``.
 
     PySlice's own analysis classes then measure from it unchanged.
@@ -1382,6 +1382,9 @@ def _read_exit_waves(exit_waves: Any) -> Any:
     ----------
     exit_waves : Signal
         Complex waves over (x, y, time or configuration, kx, ky).
+    image_plane : bool, optional
+        Also accept waves over the positions of a TEM image, for a step that
+        only needs their intensity. By default False.
 
     Returns
     -------
@@ -1407,6 +1410,8 @@ def _read_exit_waves(exit_waves: Any) -> Any:
         step = float(grid.dx_angstrom), float(grid.dy_angstrom)
     except (AttributeError, TypeError) as error:
         raise ValueError("This step reads the exit waves of propagate_multislice.") from error
+    if names[3:] == ["image_x", "image_y"] and not image_plane:
+        raise ValueError("This step measures scattering angles; these waves are already in the image plane.")
     if len(names) != 5 or names[:2] != ["x", "y"] or names[2] not in ("time", "configuration"):
         raise ValueError(
             f"Exit waves have axes x, y, time or configuration, kx, ky; this Signal has {', '.join(names)}."
@@ -1557,155 +1562,299 @@ def _shares_of_pixels(ks: np.ndarray, pixels: int, pixel: float, spots: bool = F
     return np.diff(below, axis=0)
 
 
-def _camera(exit_waves: Any, kxs: np.ndarray, kys: np.ndarray, pixels: int, pixel_mrad: float) -> Tuple[Any, np.ndarray, np.ndarray, Dict[str, Any]]:
-    """Return how a camera reads calculated patterns, and its axes.
+def _camera(exit_waves: Any, pixels: int, pixel_size: float) -> Tuple[Any, list, Dict[str, Any]]:
+    """Return how a camera reads calculated intensities, and its axes.
 
     Parameters
     ----------
     exit_waves : Signal
-        The waves it measures, for their voltage and the angles they hold.
-    kxs, kys : numpy.ndarray
-        The calculated scattering vectors in 1/Å.
+        The waves it measures: from the propagation, or from
+        :func:`waves_in_image_plane`.
     pixels : int
         Camera pixels per side. ``0`` returns the calculated samples.
-    pixel_mrad : float
-        Camera pixel in mrad.
+    pixel_size : float
+        Camera pixel: in mrad for scattering angles, in Å in the image plane.
 
     Returns
     -------
     tuple
-        A function from patterns (..., kx, ky) to camera frames, the camera's
-        kx and ky in 1/Å, and its settings for the record.
+        A function from intensities over the last two axes to camera frames,
+        the camera's two axes, and its settings for the record.
 
     Raises
     ------
     ValueError
-        If only one of ``pixels`` and ``pixel_mrad`` is set, or one is
-        negative.
+        If there are pixels without a size, or one of the two is negative.
     """
-    if pixels < 0 or pixel_mrad < 0 or bool(pixels) != bool(pixel_mrad):
-        raise ValueError("A camera needs both its pixels per side and its pixel size in mrad; 0 and 0 keep the calculated samples.")
-    if not pixels:
-        return (lambda patterns: patterns), kxs, kys, {}
+    if pixels < 0 or pixel_size < 0 or (pixels and not pixel_size):
+        raise ValueError("A camera needs both its pixels per side and its pixel size; 0 pixels keep the calculated samples.")
     pixels = int(pixels)
     simulation = exit_waves.metadata.Simulation
-    held = _angle_limit_mrad(simulation.voltage_eV, simulation.sampling_angstrom)
-    if float(simulation.max_angle_mrad):
-        held = min(held, float(simulation.max_angle_mrad))
+    settings = simulation.to_dict()
+    samples = [np.asarray(axis.values, dtype=float) for axis in list(exit_waves.dimensions)[3:]]
+    if exit_waves.dimensions.get_names()[3] == "image_x":
+        def image_axes(values: Sequence[np.ndarray]) -> list:
+            return [seashell.Dimension(name=name, space="position", units="Å", values=v) for name, v in zip("xy", values)]
+
+        if not pixels:
+            return (lambda images: images), image_axes(samples), {}
+        # The cell repeats, so a camera wider than it sees its neighbours. A pixel holds the mean: vacuum stays 1.
+        shares, axes = [], []
+        for values in samples:
+            step = float(values[1] - values[0])
+            width, middle = step * len(values), step * (len(values) // 2)
+            repeats = int(np.ceil(pixels * pixel_size / width)) + 1
+            tiled = [_shares_of_pixels(values - middle + n * width, pixels, pixel_size) for n in range(-repeats, repeats + 1)]
+            shares.append(sum(tiled) * step / pixel_size)
+            axes.append((np.arange(pixels) - pixels // 2) * pixel_size)
+        return (
+            (lambda images: shares[0] @ images @ shares[1].T), image_axes(axes),
+            {"camera_pixels": pixels, "camera_pixel_angstrom": float(pixel_size)},
+        )
+    if not pixels:
+        return (lambda patterns: patterns), _scattering_axes(*samples), {}
     wavelength = _angle_limit_mrad(simulation.voltage_eV, 1.0) * 3e-3
-    pixel, largest = pixel_mrad * 1e-3 / wavelength, pixels * pixel_mrad / 2
-    calculated = max(float(ks[1] - ks[0]) if len(ks) > 1 else 0.0 for ks in (kxs, kys)) * wavelength * 1e3
-    if largest > 1.001 * held:
-        seashell.report_readings(message=(
-            f"The camera reaches {largest:.4g} mrad and the waves {held:.4g} mrad: its rim stays dark."
-        ))
+    spacing = max(float(ks[1] - ks[0]) if len(ks) > 1 else 0.0 for ks in samples)
+    record: Dict[str, Any] = {"camera_pixels": pixels}
     parallel = not float(simulation.aperture_mrad)
-    if pixel_mrad < 0.999 * calculated and not parallel:
-        seashell.report_readings(message=(
-            f"The camera's {pixel_mrad:g} mrad pixels are finer than the {calculated:.2g} mrad the cell resolves: neighbours "
-            f"share a value. Repeat the cell sideways to {wavelength * 1e3 / pixel_mrad:.0f} Å to resolve them."
-        ))
-    shares_x, shares_y = (_shares_of_pixels(ks, pixels, pixel, spots=parallel) for ks in (kxs, kys))
+    distance = settings.get("sample_to_crossover_angstrom")
+    if distance:
+        # In the plane of the probe's focus a position is an angle times the distance.
+        pixel = pixel_size / (wavelength * float(distance))
+        record.update(camera_pixel_angstrom=float(pixel_size))
+        pixel_mrad = pixel * wavelength * 1e3
+    else:
+        pixel_mrad, pixel = float(pixel_size), pixel_size * 1e-3 / wavelength
+        held = _angle_limit_mrad(simulation.voltage_eV, simulation.sampling_angstrom)
+        if float(simulation.max_angle_mrad):
+            held = min(held, float(simulation.max_angle_mrad))
+        if pixels * pixel_mrad / 2 > 1.001 * held:
+            seashell.report_readings(message=(
+                f"The camera reaches {pixels * pixel_mrad / 2:.4g} mrad and the waves {held:.4g} mrad: its rim stays dark."
+            ))
+        calculated = spacing * wavelength * 1e3
+        if pixel_mrad < 0.999 * calculated and not parallel:
+            seashell.report_readings(message=(
+                f"The camera's {pixel_mrad:g} mrad pixels are finer than the {calculated:.2g} mrad the cell resolves: neighbours "
+                f"share a value. Repeat the cell sideways to {wavelength * 1e3 / pixel_mrad:.0f} Å to resolve them."
+            ))
+    record.update(camera_pixel_mrad=float(pixel_mrad), camera_largest_angle_mrad=float(pixels * pixel_mrad / 2))
+    shares_x, shares_y = (_shares_of_pixels(ks, pixels, pixel, spots=parallel) for ks in samples)
     axis = (np.arange(pixels) - pixels // 2) * pixel
-    record = {"camera_pixels": pixels, "camera_pixel_mrad": float(pixel_mrad), "camera_largest_angle_mrad": float(largest)}
-    return (lambda patterns: shares_x @ patterns @ shares_y.T), axis, axis, record
+    return (lambda patterns: shares_x @ patterns @ shares_y.T), _scattering_axes(axis, axis), record
 
 
-def diffraction_4dstem(exit_waves: Any, camera_pixels: int = 0, camera_pixel_mrad: float = 0.0) -> Any:
+def diffraction_4dstem(exit_waves: Any) -> Any:
     """Return the diffraction pattern at every probe position: 4D-STEM data.
 
     Parameters
     ----------
     exit_waves : Signal
         The result of :func:`propagate_multislice`.
-    camera_pixels : int, optional
-        Camera pixels per side, centred on the beam. ``0``, the default, keeps
-        the calculated samples, one over the cell's width apart.
-    camera_pixel_mrad : float, optional
-        Camera pixel in mrad. The camera reaches half of ``camera_pixels``
-        times this.
 
     Returns
     -------
     Signal
-        Intensity named ``diffraction_4dstem`` over the scan (x, y in Å) and
-        the scattering vector (kx, ky in 1/Å), averaged over the frames.
+        Intensity named ``4D-STEM`` over the scan (x, y in Å) and the
+        scattering vector (kx, ky in 1/Å), averaged over the frames, at the
+        calculated samples: one over the cell's width apart.
 
     Raises
     ------
     ValueError
-        If the Signal is not a set of exit waves, or only half of the camera is
-        given.
+        If the Signal is not a set of exit waves.
 
-    Notes
-    -----
-    A camera pixel adds up the intensity of the angles it covers. With a
-    parallel beam each calculated sample is a spot in one pixel. Otherwise,
-    where it is
-    finer than the calculated samples, neighbouring pixels share one: only a
-    wider cell (:func:`widen_cell`) resolves more.
+    See Also
+    --------
+    camera_frames : The same with a camera's own pixels, in either plane.
     """
     waves = _read_exit_waves(exit_waves)
-    data = np.asarray(exit_waves.data)
-    read, kxs, kys, camera = _camera(
-        exit_waves, np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys)), camera_pixels, camera_pixel_mrad,
-    )
-    intensity = np.zeros((*data.shape[:2], len(kxs), len(kys)))
-    for frame in range(data.shape[2]):  # frame by frame: a second copy of every wave may not fit
-        for row in range(data.shape[0]):
-            intensity[row] += read(np.abs(data[row, :, frame]) ** 2)
-    axes = [*_scan_axes(waves.probe_xs, waves.probe_ys), *_scattering_axes(kxs, kys)]
+    axes = [*_scan_axes(waves.probe_xs, waves.probe_ys), *_scattering_axes(_to_numpy(waves.kxs), _to_numpy(waves.kys))]
     return _measured_signal(
-        intensity / data.shape[2], exit_waves, "4D-STEM", "4D-STEM diffraction intensity", "4D-STEM", axes,
-        2, {"frame_reduction": "mean", **camera},
+        _mean_intensity(exit_waves), exit_waves, "4D-STEM", "4D-STEM diffraction intensity", "4D-STEM", axes, 2,
+        {"frame_reduction": "mean"},
     )
 
 
-def diffraction_pattern(exit_waves: Any, camera_pixels: int = 0, camera_pixel_mrad: float = 0.0) -> Any:
-    """Return one diffraction pattern: the mean over the scan and the frames.
-
-    With a parallel beam it is the electron diffraction pattern; over a scan it
-    is the position-averaged convergent-beam pattern (PACBED).
+def _mean_intensity(exit_waves: Any, read: Any = None) -> np.ndarray:
+    """Return the intensity at every probe position, averaged over the frames.
 
     Parameters
     ----------
     exit_waves : Signal
-        The result of :func:`propagate_multislice`.
-    camera_pixels, camera_pixel_mrad : optional
-        The camera, as in :func:`diffraction_4dstem`. ``0``, the default, keeps
+        The waves.
+    read : callable, optional
+        What a camera makes of an intensity over the last two axes.
+
+    Returns
+    -------
+    numpy.ndarray
+        Scan x, scan y and the two axes of the plane.
+    """
+    data = np.asarray(exit_waves.data)
+    rows = []
+    for row in data:  # row by row: a second copy of every wave may not fit
+        mean = sum(np.abs(row[:, frame]) ** 2 for frame in range(data.shape[2])) / data.shape[2]
+        rows.append(mean if read is None else read(mean))
+    return np.stack(rows)
+
+
+def camera_frames(exit_waves: Any, camera_pixels: int = 0, camera_pixel_size: float = 0.0) -> Any:
+    """Record what a camera sees at every probe position.
+
+    The plane of the waves decides what that is. Exit waves give diffraction
+    patterns (reciprocal space), so a scan gives 4D-STEM data: SCBED with a wide
+    probe angle, SNBED with a small one, and LACBED behind a selected-area
+    aperture. Waves from :func:`waves_in_image_plane` give images (real space):
+    the TEM image of a parallel beam, and Midgley's plane for a scanned probe.
+
+    Parameters
+    ----------
+    exit_waves : Signal
+        The result of :func:`propagate_multislice`,
+        :func:`select_in_crossover_plane` or :func:`waves_in_image_plane`.
+    camera_pixels : int, optional
+        Camera pixels per side, centred on the beam. ``0``, the default, keeps
         the calculated samples.
+    camera_pixel_size : float, optional
+        Camera pixel: in mrad in reciprocal space, in Å in the image plane.
 
     Returns
     -------
     Signal
-        Intensity named ``diffraction_pattern`` over the scattering vector
-        (kx, ky in 1/Å).
+        Intensity averaged over the frames, over the scan (x, y in Å) when it
+        has more than one position, and the camera: the scattering vector (kx,
+        ky in 1/Å), or the position (x, y in Å) in a TEM image, where vacuum has
+        intensity 1.
 
     Raises
     ------
     ValueError
-        If the Signal is not a set of exit waves, or only half of the camera is
+        If the Signal is not a set of waves, or only half of the camera is
         given.
 
     See Also
     --------
-    diffraction_4dstem : The pattern at every position.
+    vibrational_eels : The same camera with energy resolution.
+
+    Notes
+    -----
+    A pixel of a diffraction pattern adds up the intensity it covers, and a
+    pixel of a TEM image averages it. Pixels finer than the calculated samples
+    share one: only a wider cell (:func:`widen_cell`) resolves more angles.
     """
-    waves = _read_exit_waves(exit_waves)
-    data = np.asarray(exit_waves.data)
-    frames = data.shape[2]
-    pattern = sum(np.mean(np.abs(data[:, :, frame]) ** 2, axis=(0, 1)) for frame in range(frames)) / frames
-    read, kxs, kys, camera = _camera(
-        exit_waves, np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys)), camera_pixels, camera_pixel_mrad,
-    )
+    waves = _read_exit_waves(exit_waves, image_plane=True)
+    read, plane, camera = _camera(exit_waves, camera_pixels, camera_pixel_size)
+    intensity = _mean_intensity(exit_waves, read)
+    scan = _scan_axes(waves.probe_xs, waves.probe_ys)
+    if intensity.shape[:2] == (1, 1):
+        intensity, scan = intensity[0, 0], []
+    name, kind = _camera_name(exit_waves, bool(scan))
     return _measured_signal(
-        read(pattern), exit_waves, _result_name(exit_waves, "Diffraction", "pattern"),
-        _result_name(exit_waves, "Diffraction pattern", "pattern"), "Diffraction",
-        _scattering_axes(kxs, kys), 0, {"frame_reduction": "mean", "scan_reduction": "mean", **camera},
+        intensity, exit_waves, name, name, kind, [*scan, *plane], len(scan), {"frame_reduction": "mean", **camera},
     )
 
 
-def _in_crossover_plane(exit_waves: Any) -> Tuple[np.ndarray, Any, float]:
+def _camera_name(exit_waves: Any, scanned: bool) -> Tuple[str, str]:
+    """Return what a camera's frames are called, and their signal type.
+
+    Parameters
+    ----------
+    exit_waves : Signal
+        The waves recorded.
+    scanned : bool
+        Whether there is a frame at each of several positions.
+
+    Returns
+    -------
+    tuple[str, str]
+        Such as ``("4D-STEM", "4D-STEM")`` or ``("TEM image", "TEM")``.
+    """
+    if exit_waves.dimensions.get_names()[3] == "image_x":
+        return "TEM image", "TEM"
+    if exit_waves.metadata.Simulation.to_dict().get("sample_to_crossover_angstrom"):
+        return "Image plane", "4D-STEM" if scanned else "Diffraction"
+    return ("4D-STEM", "4D-STEM") if scanned else ("Diffraction", "Diffraction")
+
+
+def segmented_detector(
+    exit_waves: Any, inner_mrad: float = 0.0, outer_mrad: float = 30.0, segments: int = 4, rings: int = 1,
+    rotation_deg: float = 0.0,
+) -> Any:
+    """Sum the exit waves' intensity over each segment of a divided detector.
+
+    Differences between opposite segments show the beam's deflection, as in
+    differential phase contrast (DPC).
+
+    Parameters
+    ----------
+    exit_waves : Signal
+        The result of :func:`propagate_multislice` for a scanned probe.
+    inner_mrad, outer_mrad : float, optional
+        The detector's angles in mrad, by default 0 and 30.
+    segments : int, optional
+        Equal sectors of each ring, by default 4.
+    rings : int, optional
+        Rings of equal width between the two angles, by default 1.
+    rotation_deg : float, optional
+        Angle from x, towards y, at which the first sector starts, by default 0.
+
+    Returns
+    -------
+    Signal
+        One image over the scan (x, y in Å) per segment, averaged over the
+        frames. ``segment`` counts from 1, around each ring from ``rotation_deg``
+        and from the innermost ring outwards.
+
+    Raises
+    ------
+    ValueError
+        If the angles are not an annulus, begin beyond the angles the waves
+        hold, or there is no segment.
+
+    See Also
+    --------
+    annular_dark_field : The whole ring as one detector.
+
+    Notes
+    -----
+    The sum over the segments of one ring is the image of
+    :func:`annular_dark_field` with its angles, but for the beam axis itself,
+    which belongs to the segment along x.
+    """
+    if not 0 <= inner_mrad < outer_mrad:
+        raise ValueError("The segmented detector needs an inner angle of 0 or more, below its outer angle.")
+    if min(segments, rings) < 1:
+        raise ValueError("The segmented detector needs at least one segment and one ring.")
+    waves = _read_exit_waves(exit_waves)
+    wavelength = _angle_limit_mrad(exit_waves.metadata.Simulation.voltage_eV, 1.0) * 3e-3
+    kxs, kys = (np.asarray(_to_numpy(ks), dtype=float) for ks in (waves.kxs, waves.kys))
+    if inner_mrad * 1e-3 / wavelength >= max(kxs.max(), kys.max()):
+        raise ValueError(f"The segmented detector starts at {inner_mrad:g} mrad, beyond the angles the waves hold.")
+    radius = np.hypot(kxs[:, None], kys[None, :]) * wavelength * 1e3
+    around = (np.degrees(np.arctan2(kys[None, :], kxs[:, None])) - rotation_deg + 1e-9) % 360.0
+    ring = np.floor((radius - inner_mrad) / (outer_mrad - inner_mrad) * rings).astype(int)
+    sector = np.minimum((around / 360.0 * segments).astype(int), segments - 1)
+    held = (radius >= inner_mrad) & (radius < outer_mrad)
+    number = np.where(held, np.clip(ring, 0, rings - 1) * segments + sector, segments * rings)
+    count = int(segments * rings)
+    images = _mean_intensity(
+        exit_waves,
+        lambda patterns: np.stack([np.bincount(number.ravel(), p.ravel(), minlength=count + 1)[:count] for p in patterns]),
+    )
+    axes = [
+        seashell.Dimension(name="segment", space="detector", units="", values=np.arange(1, count + 1, dtype=float)),
+        *_scan_axes(waves.probe_xs, waves.probe_ys),
+    ]
+    return _measured_signal(
+        np.moveaxis(images, -1, 0), exit_waves, f"Segmented {inner_mrad:g} to {outer_mrad:g} mrad",
+        f"Segmented detector, {inner_mrad:g} to {outer_mrad:g} mrad", "Segmented", axes, 1,
+        {"segmented_inner_mrad": float(inner_mrad), "segmented_outer_mrad": float(outer_mrad), "segments": int(segments),
+         "rings": int(rings), "segment_rotation_deg": float(rotation_deg)},
+    )
+
+
+def _in_crossover_plane(exit_waves: Any) -> Tuple[np.ndarray, np.ndarray, float]:
     """Propagate waves of a defocused probe to its crossover below the sample.
 
     Parameters
@@ -1715,10 +1864,10 @@ def _in_crossover_plane(exit_waves: Any) -> Tuple[np.ndarray, Any, float]:
 
     Returns
     -------
-    tuple[numpy.ndarray, WFData, float]
+    tuple[numpy.ndarray, numpy.ndarray, float]
         The waves over the scattering vector in that plane, each with its own
-        probe position moved to the origin; the waves as read, for their axes;
-        and the distance in Å from the middle of the sample to the plane.
+        probe position moved to the origin; the phase factor that brought them
+        there; and the distance in Å from the middle of the sample to the plane.
 
     Raises
     ------
@@ -1733,17 +1882,18 @@ def _in_crossover_plane(exit_waves: Any) -> Tuple[np.ndarray, Any, float]:
             "This needs a convergent probe focused below the sample: set a defocus more negative than "
             f"-{thickness:.0f} Å, the thickness; it is {-crossover:g} Å."
         )
-    waves.propagate_free_space(crossover - thickness)
+    wavelength = _angle_limit_mrad(simulation.voltage_eV, 1.0) * 3e-3
     shape = np.asarray(exit_waves.data).shape
-    # WFData stores x fastest; the Signal has x first.
-    data = np.asarray(_to_numpy(waves.array))[..., -1].reshape(shape[1], shape[0], *shape[2:]).swapaxes(0, 1)
-    kxs, kys = np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys))
+    kxs, kys = np.asarray(_to_numpy(waves.kxs))[:, None], np.asarray(_to_numpy(waves.kys))
+    # WFData counts the positions x first, then y.
     positions = np.asarray(waves.probe_positions).reshape(shape[1], shape[0], 2).swapaxes(0, 1)[:, :, None, None, None]
-    to_origin = np.exp(2j * np.pi * (positions[..., 0] * kxs[:, None] + positions[..., 1] * kys))
-    return data * to_origin, waves, crossover - thickness / 2
+    phase = np.exp(1j * np.pi * (
+        2 * (positions[..., 0] * kxs + positions[..., 1] * kys) - wavelength * (crossover - thickness) * (kxs**2 + kys**2)
+    ))
+    return np.asarray(exit_waves.data) * phase, phase, crossover - thickness / 2
 
 
-def _like_exit_waves(data: np.ndarray, exit_waves: Any, plane: str, kxs: np.ndarray, kys: np.ndarray, record: Dict[str, Any]) -> Any:
+def _like_exit_waves(data: np.ndarray, exit_waves: Any, name: str, plane: Sequence[Any], record: Dict[str, Any]) -> Any:
     """Return changed exit waves as a Signal the measuring steps read.
 
     Parameters
@@ -1752,10 +1902,10 @@ def _like_exit_waves(data: np.ndarray, exit_waves: Any, plane: str, kxs: np.ndar
         Complex waves with the axes of ``exit_waves``.
     exit_waves : Signal
         The waves they were made from; their scan, frames and settings are kept.
-    plane : str
-        What a measurement of them is called, such as ``"LACBED"``.
-    kxs, kys : numpy.ndarray
-        Their scattering vectors in 1/Å.
+    name : str
+        What they are called.
+    plane : Sequence[Dimension]
+        Their last two axes.
     record : dict[str, Any]
         This step's own settings, kept beside the simulation's.
 
@@ -1764,47 +1914,25 @@ def _like_exit_waves(data: np.ndarray, exit_waves: Any, plane: str, kxs: np.ndar
     Signal
         The waves.
     """
-    Dimension = seashell.Dimension
     return seashell.Signal(
         data,
-        name=f"{plane} waves",
+        name=name,
         dimensions=seashell.Dimensions(
-            [*list(exit_waves.dimensions)[:3], *_scattering_axes(kxs, kys)], nav_dimensions=[0, 1, 2], det_dimensions=[3, 4],
+            [*list(exit_waves.dimensions)[:3], *plane], nav_dimensions=[0, 1, 2], det_dimensions=[3, 4],
         ),
-        signal_quantities=seashell.SignalQuantities([Dimension(name="amplitude", units="a.u.")]),
+        signal_quantities=seashell.SignalQuantities([seashell.Dimension(name="amplitude", units="a.u.")]),
         signal_type="Wavefunction",
         metadata=seashell.Metadata({
-            "General": {"title": f"{plane} waves", "signal_type": "Wavefunction"},
-            "Simulation": {**exit_waves.metadata.Simulation.to_dict(), "plane": plane, **record},
+            "General": {"title": name, "signal_type": "Wavefunction"},
+            "Simulation": {**exit_waves.metadata.Simulation.to_dict(), **record},
         }),
     )
-
-
-def _result_name(exit_waves: Any, usual: str, special: str) -> str:
-    """Return what a measurement is called: by its geometry when it has one.
-
-    Parameters
-    ----------
-    exit_waves : Signal
-        The waves measured.
-    usual : str
-        Its name from ordinary exit waves.
-    special : str
-        What follows the geometry's name otherwise.
-
-    Returns
-    -------
-    str
-        Such as ``"Diffraction"`` or ``"LACBED pattern"``.
-    """
-    plane = exit_waves.metadata.Simulation.to_dict().get("plane")
-    return f"{plane} {special}" if plane else usual
 
 
 def select_in_crossover_plane(
     exit_waves: Any, aperture_radius_angstrom: float = 3.0, beam_angle_x_mrad: float = 0.0, beam_angle_y_mrad: float = 0.0,
 ) -> Any:
-    """Pass one beam only in the crossover plane, for LACBED.
+    """Pass one beam only through a selected-area aperture, for LACBED.
 
     A probe focused below the sample gives every diffracted beam its own focus
     in the crossover plane. A small aperture there keeps one of them, the
@@ -1825,7 +1953,8 @@ def select_in_crossover_plane(
     Returns
     -------
     Signal
-        Waves past the aperture, with the axes of ``exit_waves``.
+        The exit waves that lead to what passes the aperture, so every detector
+        reads them like any others.
 
     Raises
     ------
@@ -1835,13 +1964,13 @@ def select_in_crossover_plane(
 
     See Also
     --------
-    diffraction_pattern : Makes the LACBED pattern of them.
-    read_angles_in_crossover_plane : Records that plane itself.
+    camera_frames : Makes the LACBED pattern of them.
+    waves_in_image_plane : Goes to that plane, to record it.
     """
     if aperture_radius_angstrom <= 0:
         raise ValueError("aperture_radius_angstrom must be positive.")
-    data, waves, distance = _in_crossover_plane(exit_waves)
-    kxs, kys = np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys))
+    data, phase, distance = _in_crossover_plane(exit_waves)
+    kxs, kys = (np.asarray(axis.values, dtype=float) for axis in list(exit_waves.dimensions)[3:])
     xs, ys = (np.fft.fftfreq(len(k), k[1] - k[0]) for k in (kxs, kys))
     x, y = (np.tan(angle * 1e-3) * distance for angle in (beam_angle_x_mrad, beam_angle_y_mrad))
     if abs(x) > np.abs(xs).max() or abs(y) > np.abs(ys).max():
@@ -1853,63 +1982,13 @@ def select_in_crossover_plane(
     axes = (-2, -1)
     plane = np.fft.ifft2(np.fft.ifftshift(data, axes=axes), axes=axes) * open_area
     return _like_exit_waves(
-        np.fft.fftshift(np.fft.fft2(plane, axes=axes), axes=axes), exit_waves, "LACBED", kxs, kys,
+        np.fft.fftshift(np.fft.fft2(plane, axes=axes), axes=axes) / phase, exit_waves, "Exit waves of one beam",
+        _scattering_axes(kxs, kys),
         {
             "crossover_aperture_angstrom": float(aperture_radius_angstrom),
             "crossover_beam_mrad": [float(beam_angle_x_mrad), float(beam_angle_y_mrad)],
         },
     )
-
-
-def read_angles_in_crossover_plane(exit_waves: Any) -> Any:
-    """Read scattering angles as positions in the crossover plane (Midgley).
-
-    With the sample raised above the probe's focus, electrons scattered by an
-    angle come to their own focus in that plane, displaced by the angle times
-    the distance. A detector there separates angles finer than the convergence
-    angle, at the cost of all spatial resolution.
-
-    Parameters
-    ----------
-    exit_waves : Signal
-        The result of :func:`propagate_multislice` with a convergent probe and
-        a defocus more negative than the thickness.
-
-    Returns
-    -------
-    Signal
-        Waves in the crossover plane, with positions given as the scattering
-        vector (kx, ky in 1/Å) that focuses there.
-
-    Raises
-    ------
-    ValueError
-        If the beam is parallel or the crossover is not below the sample.
-
-    See Also
-    --------
-    diffraction_pattern : The intensity in that plane.
-    vibrational_eels : Momentum-resolved vibrational EELS from it.
-
-    Notes
-    -----
-    The angular resolution is about 0.61 times the wavelength over the
-    convergence angle, over the distance to the plane. The distance counts from
-    the middle of the sample. The widest angle is half the cell's width over
-    that distance; larger ones wrap around.
-    """
-    from .multislice.multislice import wavelength
-
-    data, waves, distance = _in_crossover_plane(exit_waves)
-    axes = (-2, -1)
-    count = data.shape[-2] * data.shape[-1]
-    plane = np.fft.fftshift(np.fft.ifft2(np.fft.ifftshift(data, axes=axes), axes=axes), axes=axes) * np.sqrt(count)
-    per_angstrom = 1.0 / (float(wavelength(float(exit_waves.metadata.Simulation.voltage_eV), waves._backend)) * distance)
-    kxs, kys = (
-        np.fft.fftshift(np.fft.fftfreq(len(k), k[1] - k[0])) * per_angstrom
-        for k in (np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys)))
-    )
-    return _like_exit_waves(plane, exit_waves, "Midgley", kxs, kys, {"sample_to_crossover_angstrom": distance})
 
 
 def _in_real_space(waves: np.ndarray, exit_waves: Any) -> Tuple[np.ndarray, list]:
@@ -1936,52 +2015,63 @@ def _in_real_space(waves: np.ndarray, exit_waves: Any) -> Tuple[np.ndarray, list
     return real_space, [np.arange(part) * size * whole / part for size, whole, part in zip(steps, full, kept)]
 
 
-def tem_image(
+def waves_in_image_plane(
     exit_waves: Any,
     defocus_angstrom: float = 0.0,
     spherical_aberration_mm: float = 0.0,
     objective_aperture_mrad: float = 0.0,
 ) -> Any:
-    """Form the TEM image of a parallel beam through the objective lens.
+    """Bring the exit waves to the image plane, for a camera in real space.
 
-    Each frame's exit wave passes the lens coherently: its aberration phase and
-    its aperture. The image is the intensity, averaged over the frames.
+    For a parallel beam it is the image of the sample: the waves pass the
+    objective lens, with its aberration phase and its aperture. For a probe
+    focused below the sample it is the plane of that focus (Midgley's
+    geometry). There electrons scattered by an angle come to their own focus,
+    displaced by the angle times the distance, so positions read as angles finer
+    than the convergence angle, at the cost of all spatial resolution.
 
     Parameters
     ----------
     exit_waves : Signal
-        The result of :func:`propagate_multislice` with a parallel beam
-        (``beam="tem"``).
+        The result of :func:`propagate_multislice` with a parallel beam, or
+        with a convergent probe and a defocus more negative than the thickness.
     defocus_angstrom : float, optional
-        Defocus of the objective lens in Å, by default 0. Positive is
-        underfocus, which with a positive spherical aberration makes atoms of
-        a thin sample dark.
+        Defocus of the objective lens in Å for a parallel beam, by default 0.
+        Positive is underfocus, which with a positive spherical aberration makes
+        atoms of a thin sample dark. A probe has its own defocus.
     spherical_aberration_mm : float, optional
-        Spherical aberration (C30) in mm, by default 0, a corrected lens.
+        Spherical aberration (C30) of that lens in mm, by default 0, a corrected
+        lens.
     objective_aperture_mrad : float, optional
-        Semi-angle of the objective aperture in mrad. ``0``, the default, is no
-        aperture.
+        Semi-angle of the objective aperture in mrad, for a parallel beam. ``0``,
+        the default, is no aperture.
 
     Returns
     -------
     Signal
-        Image named ``tem_image`` over the position (x, y in Å). Vacuum has
-        intensity 1.
+        Complex waves in that plane, over ``image_x`` and ``image_y`` in Å for a
+        parallel beam. For a probe, over the scattering vector (kx, ky in 1/Å)
+        that focuses at each position.
 
     Raises
     ------
     ValueError
-        If the waves are a scan of probes, or the aperture is negative.
+        If the aperture is negative, or a probe's focus is not below the sample.
 
     See Also
     --------
+    camera_frames : The intensity there.
+    vibrational_eels : The intensity there with energy resolution.
     exit_wave : The complex wave before the lens.
     pyslice.multislice.multislice.aberrationFunction : The lens phase.
 
     Notes
     -----
     The source is perfectly coherent: no spread of energy, focus or angle damps
-    the fine detail.
+    the fine detail. For a probe, the angular resolution is about 0.61 times the
+    wavelength over the convergence angle, over the distance to the plane, which
+    counts from the middle of the sample. The widest angle is half the cell's
+    width over that distance; larger ones wrap around.
     """
     from .backend import make_backend
     from .multislice.multislice import aberrationFunction, wavelength
@@ -1990,29 +2080,32 @@ def tem_image(
         raise ValueError("objective_aperture_mrad must not be negative.")
     waves = _read_exit_waves(exit_waves)
     data = np.asarray(exit_waves.data)
-    if data.shape[:2] != (1, 1) or float(exit_waves.metadata.Simulation.aperture_mrad) != 0:
-        raise ValueError("A TEM image needs a parallel beam: propagate with beam='tem'.")
     backend = make_backend()
     wavelength_A = float(wavelength(float(exit_waves.metadata.Simulation.voltage_eV), backend))
-    lens = _to_numpy(aberrationFunction(
-        waves.kxs, waves.kys, wavelength_A,
-        {"C10": -float(defocus_angstrom), "C30": float(spherical_aberration_mm) * 1e7}, backend,
-    ))
-    if objective_aperture_mrad:
-        kxs, kys = np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys))
-        lens = lens * (np.hypot(kxs[:, None], kys[None, :]) * wavelength_A <= objective_aperture_mrad * 1e-3)
-    image: Any = 0.0
-    for frame in range(data.shape[2]):
-        wave, positions = _in_real_space(data[0, 0, frame] * lens, exit_waves)
-        image = image + np.abs(wave) ** 2 / data.shape[2]
-    axes = [
-        seashell.Dimension(name=name, space="position", units="Å", values=values)
-        for name, values in zip(("x", "y"), positions)
-    ]
-    return _measured_signal(
-        image, exit_waves, "TEM image", "TEM image", "TEM", axes, 0,
-        {"image_defocus_angstrom": float(defocus_angstrom), "spherical_aberration_mm": float(spherical_aberration_mm),
-         "objective_aperture_mrad": float(objective_aperture_mrad), "frame_reduction": "mean"},
+    kxs, kys = np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys))
+    if float(exit_waves.metadata.Simulation.aperture_mrad) == 0:
+        lens = _to_numpy(aberrationFunction(
+            waves.kxs, waves.kys, wavelength_A,
+            {"C10": -float(defocus_angstrom), "C30": float(spherical_aberration_mm) * 1e7}, backend,
+        ))
+        if objective_aperture_mrad:
+            lens = lens * (np.hypot(kxs[:, None], kys[None, :]) * wavelength_A <= objective_aperture_mrad * 1e-3)
+        image, positions = _in_real_space(data * lens, exit_waves)
+        plane = [
+            seashell.Dimension(name=name, space="position", units="Å", values=values)
+            for name, values in zip(("image_x", "image_y"), positions)
+        ]
+        return _like_exit_waves(image, exit_waves, "Waves in the image plane", plane, {
+            "image_defocus_angstrom": float(defocus_angstrom), "spherical_aberration_mm": float(spherical_aberration_mm),
+            "objective_aperture_mrad": float(objective_aperture_mrad),
+        })
+    data, _phase, distance = _in_crossover_plane(exit_waves)
+    axes = (-2, -1)
+    count = data.shape[-2] * data.shape[-1]
+    focused = np.fft.fftshift(np.fft.ifft2(np.fft.ifftshift(data, axes=axes), axes=axes), axes=axes) * np.sqrt(count)
+    kxs, kys = (np.fft.fftshift(np.fft.fftfreq(len(k), k[1] - k[0])) / (wavelength_A * distance) for k in (kxs, kys))
+    return _like_exit_waves(
+        focused, exit_waves, "Waves in the image plane", _scattering_axes(kxs, kys), {"sample_to_crossover_angstrom": distance},
     )
 
 
@@ -2053,7 +2146,10 @@ def exit_wave(exit_waves: Any) -> Any:
     )
 
 
-def vibrational_eels(exit_waves: Any, temperature_K: float = 0.0, fold_gain_loss: bool = False) -> Any:
+def vibrational_eels(
+    exit_waves: Any, temperature_K: float = 0.0, fold_gain_loss: bool = False, camera_pixels: int = 0,
+    camera_pixel_size: float = 0.0,
+) -> Any:
     """Turn exit waves over time into vibrational EELS (the TACAW method).
 
     The waves are Fourier transformed along time. A frame spacing ``dt``
@@ -2070,12 +2166,15 @@ def vibrational_eels(exit_waves: Any, temperature_K: float = 0.0, fold_gain_loss
         ``0``, the default, applies no correction.
     fold_gain_loss : bool, optional
         Average the gain and loss sides first, by default False.
+    camera_pixels, camera_pixel_size : optional
+        The camera that records it, as in :func:`camera_frames`. ``0``, the
+        default, keeps the calculated samples.
 
     Returns
     -------
     Signal
         Intensity over the scan (x, y in Å), the frequency in THz (loss is
-        positive) and the scattering vector (kx, ky in 1/Å). One probe
+        positive) and the camera, as in :func:`camera_frames`. One probe
         position or a parallel beam has no scan axes.
 
     Raises
@@ -2092,7 +2191,7 @@ def vibrational_eels(exit_waves: Any, temperature_K: float = 0.0, fold_gain_loss
 
     if temperature_K < 0:
         raise ValueError("temperature_K must be 0 (no correction) or positive.")
-    waves = _read_exit_waves(exit_waves)
+    waves = _read_exit_waves(exit_waves, image_plane=True)
     if exit_waves.dimensions.get_names()[2] != "time":
         raise ValueError(
             "Vibrational EELS needs evenly spaced frames of molecular dynamics in time order. Frozen phonons and a "
@@ -2100,25 +2199,25 @@ def vibrational_eels(exit_waves: Any, temperature_K: float = 0.0, fold_gain_loss
         )
     if np.asarray(exit_waves.data).shape[2] < 2:
         raise ValueError("Vibrational EELS needs at least two frames in time order.")
+    read, plane, camera = _camera(exit_waves, camera_pixels, camera_pixel_size)
     spectrum = TACAWData(
         waves, chunkFFT=True, temperature_K=float(temperature_K) or None, apply_bose=temperature_K > 0,
         fold=bool(fold_gain_loss),
     )
-    values = np.real(_to_numpy(spectrum._array))
+    values = np.stack([read(np.real(position)) for position in _to_numpy(spectrum._array)])
     nx, ny = len(waves.probe_xs), len(waves.probe_ys)
     cube = values.reshape(ny, nx, *values.shape[1:]).swapaxes(0, 1)
     frequency = seashell.Dimension(
         name="frequency", space="spectral", units="THz", values=np.asarray(spectrum.frequencies, dtype=float),
     )
-    axes = [frequency, *_scattering_axes(waves.kxs, waves.kys)]
+    axes = [frequency, *plane]
     if nx * ny == 1:
         cube = cube[0, 0]
     else:
         axes = [*_scan_axes(waves.probe_xs, waves.probe_ys), *axes]
     return _measured_signal(
-        cube, exit_waves, _result_name(exit_waves, "Vibrational EELS", "vibrational EELS"),
-        _result_name(exit_waves, "Vibrational EELS (TACAW)", "vibrational EELS (TACAW)"), "EELS", axes, len(axes) - 2,
-        {"bose_temperature_K": float(temperature_K), "gain_loss_folded": bool(fold_gain_loss)},
+        cube, exit_waves, "Vibrational EELS", "Vibrational EELS (TACAW)", "EELS", axes, len(axes) - 2,
+        {"bose_temperature_K": float(temperature_K), "gain_loss_folded": bool(fold_gain_loss), **camera},
     )
 
 
@@ -2150,18 +2249,20 @@ def simulation_steps() -> Dict[str, Dict[str, Any]]:
             "use_cases_avoid": ["Molecular dynamics of a small cell: repeat_small_cell also repeats the thickness."],
         },
         "select_in_crossover_plane": {
-            "short_description": "Pass only the direct beam in the crossover plane, for LACBED (PySlice).",
-            "long_description": "Propagates the exit waves of a probe focused below the sample to that focus, and cuts "
-                                "them with a round aperture. Their diffraction pattern is the LACBED pattern.",
+            "short_description": "Pass one beam through a selected-area aperture, for LACBED (PySlice).",
+            "long_description": "In the plane where a probe focused below the sample comes to its focus, every diffracted "
+                                "beam has its own. A round aperture there passes one, and the detectors see only that.",
             "use_cases": ["Large-angle convergent-beam patterns, whose discs would otherwise overlap."],
             "use_cases_avoid": ["A probe focused on the sample: it has no separate foci to choose from."],
         },
-        "read_angles_in_crossover_plane": {
-            "short_description": "Read scattering angles as positions in the crossover plane, the Midgley geometry (PySlice).",
-            "long_description": "Propagates the exit waves of a probe focused below the sample to that focus, where each "
-                                "scattering angle has its own position, and labels the positions by scattering vector.",
-            "use_cases": ["Momentum-resolved EELS and diffraction finer than the convergence angle."],
-            "use_cases_avoid": ["Anything that needs spatial resolution: the probe is wide on the sample."],
+        "waves_in_image_plane": {
+            "short_description": "Bring the exit waves to the image plane, for a camera in real space (PySlice).",
+            "long_description": "A parallel beam passes the objective lens, with its defocus, spherical aberration and "
+                                "aperture. A probe focused below the sample is followed to that focus, where each "
+                                "scattering angle has its own position (Midgley's geometry).",
+            "use_cases": ["High-resolution TEM, and a focal series from one propagation.",
+                          "Momentum-resolved EELS and diffraction finer than the convergence angle."],
+            "use_cases_avoid": ["A probe focused on or above the sample: its image plane shows only the probe."],
         },
         "relax_structure": {
             "short_description": "Move atoms to the nearest energy minimum of a force field (PySlice).",
@@ -2229,21 +2330,21 @@ def simulation_steps() -> Dict[str, Dict[str, Any]]:
             "use_cases": ["Compare with a measured 4D-STEM scan or PACBED pattern."],
             "use_cases_avoid": ["Large scans at full angle: set max_angle_mrad in the propagation first."],
         },
-        "tem_image": {
+        "camera_frames": {
             "keeps_output_names": True,
-            "short_description": "TEM image from exit waves through the objective lens (PySlice).",
-            "long_description": "Applies the lens's defocus, spherical aberration and aperture to the exit wave of a "
-                                "parallel beam, and averages the image over the frames. The source is fully coherent.",
-            "use_cases": ["High-resolution TEM.", "A focal series from one propagation."],
-            "use_cases_avoid": ["A scanned probe: use annular_dark_field."],
+            "short_description": "What a camera records at every probe position, in reciprocal or real space (PySlice).",
+            "long_description": "The intensity on a camera with its own pixels, averaged over the frames. Exit waves give "
+                                "diffraction, and waves in the image plane give images.",
+            "use_cases": ["SCBED, SNBED, LACBED and electron diffraction.", "TEM images and Midgley's geometry, after "
+                          "waves_in_image_plane."],
+            "use_cases_avoid": ["Images from a ring of angles only: annular_dark_field needs far less storage."],
         },
-        "diffraction_pattern": {
+        "segmented_detector": {
             "keeps_output_names": True,
-            "short_description": "One diffraction pattern from exit waves, averaged over scan and frames (PySlice).",
-            "long_description": "Electron diffraction with a parallel beam, and the position-averaged pattern "
-                                "(PACBED) over a scan.",
-            "use_cases": ["Electron diffraction of a known structure.", "PACBED thickness comparison."],
-            "use_cases_avoid": ["The pattern at each position: use diffraction_4dstem."],
+            "short_description": "One image per segment of a divided detector, from exit waves (PySlice).",
+            "long_description": "Divides rings between two angles into equal sectors and sums the intensity in each.",
+            "use_cases": ["Differential phase contrast from the difference of opposite segments."],
+            "use_cases_avoid": ["One image from the whole ring: use annular_dark_field."],
         },
         "exit_wave": {
             "keeps_output_names": True,
@@ -2251,7 +2352,7 @@ def simulation_steps() -> Dict[str, Dict[str, Any]]:
             "long_description": "Transforms the exit waves back to real space. With a parallel beam the squared "
                                 "amplitude is the aberration-free HRTEM image.",
             "use_cases": ["Phase of the wave below the specimen.", "HRTEM with a parallel beam."],
-            "use_cases_avoid": ["Images with lens aberrations: use tem_image."],
+            "use_cases_avoid": ["Images with lens aberrations: use waves_in_image_plane."],
         },
         "vibrational_eels": {
             "keeps_output_names": True,

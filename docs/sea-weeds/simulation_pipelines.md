@@ -50,13 +50,15 @@ aperture, chosen from the cell size, and reproduces the multislice waves to
 rounding error. It does not interpolate, so it saves time only when scan
 positions outnumber plane waves.
 
-## The plane where the probe focuses
+## Detectors are what a microscope has
 
-LACBED and Midgley's method are the same exit wave carried on to the crossover.
-`select_in_crossover_plane` propagates there through free space, keeps what an
-aperture passes, and returns to angles. `read_angles_in_crossover_plane` keeps
-the plane itself and labels position divided by distance as scattering vector.
-Each returns exit waves, so the ordinary diffraction and TACAW steps measure them.
+A technique is never a detector. The detectors are annular (ADF, BF), segmented, a
+camera in reciprocal or real space, and the exit wave. Optics between the sample
+and the detector are steps of their own that take exit waves and return exit waves,
+so any detector can follow them: `select_in_crossover_plane` is the aperture where
+a defocused probe focuses (LACBED), and `waves_in_image_plane` is the lens in front
+of the real-space camera. Midgley's method is that camera, focused on the crossover.
+A camera's energy resolution is the TACAW step on the same frames.
 
 ## The wave's pixel size, and the cameras
 
