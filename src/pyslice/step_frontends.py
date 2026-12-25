@@ -382,11 +382,12 @@ def _techniques() -> Dict[str, Any]:
                     f"{propagate}.max_angle_mrad": 48.0, "aperture_mrad": 1.0,
                     "widen_cell": True, "widen_cell.smallest_width_angstrom": 60.0,
                     **camera(128, 0.5)}},
+        # 35 mrad: the camera's half width, 60 Å over 2000 Å, and the probe's 5 mrad. A wider beam would fold onto it.
         {"label": "Midgley", "view": "stem",
          "help": "A 5 mrad probe with the sample 2000 Å above its focus, and a camera in real space there: position reads as "
                  "scattering angle. Resolved in energy, it is the vibrational spectrum against angle, so it needs MD frames.",
          "values": {**raised, "aperture_mrad": 5.0, "defocus_angstrom": -2000.0, "widen_cell.smallest_width_angstrom": 120.0,
-                    **image(240, 0.5), "atoms": ATOMS_TRAJECTORY, "image_camera_energy": ENERGY_RESOLVED}},
+                    f"{propagate}.max_angle_mrad": 35.0, **image(240, 0.5), "atoms": ATOMS_TRAJECTORY, "image_camera_energy": ENERGY_RESOLVED}},
         {"label": "LACBED", "view": "stem",
          "help": "Large-angle convergent-beam electron diffraction: a 20 mrad probe focused 2000 Å below the entrance "
                  "surface, where an aperture passes one Bragg beam to a camera in reciprocal space.",
@@ -502,11 +503,11 @@ def _detector_sections() -> List[Dict[str, Any]]:
              _setting("rings", "Rings", node="segmented_detector", minimum=1),
              _setting("rotation_deg", "Rotation", "deg", node="segmented_detector"),
          ]},
-        {"title": "Camera, reciprocal space", "switch": "camera", "when": _FULL,
+        {"title": "Camera (reciprocal)", "switch": "camera", "when": _FULL,
          "help": "The diffraction pattern, at every position of a scan.",
          **_camera("camera", "camera_pixel_mrad", "mrad",
                    "A pixel finer than the wavelength over the cell's width shows no more detail.")},
-        {"title": "Camera, real space", "switch": "image_camera", "when": _FULL,
+        {"title": "Camera (real)", "switch": "image_camera", "when": _FULL,
          "help": "The image plane: the TEM image of a parallel beam, or the focal plane of a probe focused below the sample.",
          **space, "inputs": [
              *space["inputs"],
