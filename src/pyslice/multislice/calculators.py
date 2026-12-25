@@ -11,6 +11,7 @@ from .multislice import Probe, PrismProbe, Propagate, create_batched_probes, _pr
 from .trajectory import Trajectory
 from ..postprocessing.wf_data import WFData
 from ..data import seashell
+from ..io.build import rotated_scan
 from .sed import SED
 from pyslice.backend import make_backend, to_numpy, NumpyBackend, source_files_version
 
@@ -185,6 +186,7 @@ class MultisliceCalculator:
         probe_ys: Optional[List[float]] = None,
         probe_positions: Optional[List[Tuple[float, float]]] = None,
         probe_tilt: Optional[tuple[float]] = (0,0),                     # units: mrad
+        scan_rotation: float = 0.0,                                     # units: degrees
         batch_size: int = 10,
         save_path: Optional[Path] = None,
         cleanup_temp_files: bool = False,
@@ -221,6 +223,9 @@ class MultisliceCalculator:
             probe_ys: STEM scan coordinates along y in Angstroms.
             probe_positions: Explicit ``(x, y)`` probe coordinates in
                 Angstroms. Ignored when both scan-coordinate arrays are given.
+            scan_rotation: Turn the ``probe_xs`` x ``probe_ys`` scan about its
+                centre by this angle in degrees, from x to y. The coordinates
+                returned stay those of the scan's own axes.
             batch_size: Reserved frame-batch size. Frame propagation currently
                 proceeds one frame at a time.
             save_path: Optional cache root. By default caches are written below
@@ -317,6 +322,7 @@ class MultisliceCalculator:
         self.probe_ys = probe_ys
         self.probe_positions = probe_positions
         self.probe_tilt = probe_tilt
+        self.scan_rotation = float(scan_rotation)
         self.save_path = save_path
         self.cleanup_temp_files = cleanup_temp_files
         if slice_axis != 2:
@@ -379,8 +385,7 @@ class MultisliceCalculator:
                     "probe_positions is ignored in favour of the "
                     "probe_xs x probe_ys grid."
                 )
-            x, y = np.meshgrid(self.probe_xs, self.probe_ys)
-            self.probe_positions = np.reshape([x, y], (2, len(x.flat))).T  # x,y looped indices to match what multislice.Probe does
+            self.probe_positions = rotated_scan(self.probe_xs, self.probe_ys, self.scan_rotation)  # x,y looped indices to match what multislice.Probe does
 
         # If probe_positions provided but not probe_xs/probe_ys, derive the scan
         # coordinates.  probe_xs/probe_ys are the unique coordinates used to
@@ -424,10 +429,7 @@ class MultisliceCalculator:
 
         if self.ADF:
             positions = np.asarray(self.probe_positions, dtype=float)
-            expected_order = np.array(
-                [(x, y) for y in self.probe_ys for x in self.probe_xs],
-                dtype=float,
-            )
+            expected_order = rotated_scan(self.probe_xs, self.probe_ys, self.scan_rotation)
             if len(positions) != len(expected_order) or not np.allclose(positions, expected_order):
                 raise ValueError(
                     "On-the-fly ADF requires the complete Cartesian product of "
@@ -544,12 +546,19 @@ class MultisliceCalculator:
         Returns
         -------
         numpy.ndarray or None
-            The average image now, or ``None`` without an on-the-fly detector.
+            The average image now: from the on-the-fly detector, or for a
+            parallel beam without one the intensity of the exit wave. ``None``
+            when there is neither.
         """
         values = {"frame": frames}
         average = None
         if self.ADF:
             average = self._adf_preview(frames)
+        elif self.aperture == 0 and len(self.probe_positions) == 1 and self.returns_wavefunctions:
+            wave = np.asarray(to_numpy(self.wavefunction_data[0, frames - 1, :, :, -1]))
+            this_frame = np.abs(np.fft.ifft2(np.fft.ifftshift(wave))) ** 2
+            average = this_frame if previous is None else previous + (this_frame - previous) / frames
+        if average is not None:
             size = float(np.sqrt(np.mean(average ** 2)))
             if previous is not None and size > 0:
                 values["image_change"] = 100.0 * float(np.sqrt(np.mean((average - previous) ** 2))) / size
@@ -558,7 +567,7 @@ class MultisliceCalculator:
             fraction=frames / self.n_frames,
             phase="multislice",
             units={"image_change": "%"},
-            images=None if average is None else {"adf": average},
+            images=None if average is None else {"image": average},
         )
         return average
 
@@ -829,7 +838,7 @@ class MultisliceCalculator:
                             seashell.report_readings(
                                 fraction=(frame_idx + chunk_number / len(chunks)) / self.n_frames,
                                 phase="multislice",
-                                images={"adf": self._adf_preview(1)} if filling else None,
+                                images={"image": self._adf_preview(1)} if filling else None,
                             )
 
                     if pbar2 is not None:

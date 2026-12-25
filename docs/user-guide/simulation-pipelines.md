@@ -70,11 +70,11 @@ To leave a step out, add `"repeat_cell": False`, `"relax": False`,
 from pyslice.pipeline_factories import multislice
 
 pipeline = multislice()
-pipeline["propagate_multislice"].default_kwargs.update(scan_pixels=16)
+pipeline["propagate_multislice"].default_kwargs.update(scan_field_of_view_angstrom=10.0, scan_pixels=16, scan_pixels_y=16)
 image, diffraction = pipeline.execute({
     "structure": trajectory,
     "atoms": "MD trajectory",       # or "static", "frozen phonons"
-    "diffraction_4dstem": True,     # HAADF is on unless you switch it off
+    "diffraction_4dstem": True,     # the ADF image is on unless you switch it off
 })
 ```
 
@@ -84,16 +84,89 @@ image, diffraction = pipeline.execute({
 | `frozen phonons` | thermal diffuse scattering | independent random displacements |
 | `MD trajectory` | correlated motion, vibrational EELS | the saved MD frames, in order |
 
-Switch each output on or off: `haadf`, `diffraction_4dstem`, `exit_wave`,
-`vibrational_eels`. All are measured from one propagation. Vibrational EELS
-needs evenly spaced MD frames in time order and refuses frozen phonons.
+Choose the beam with the shared parameter `beam`, for example
+`pipeline.parameters = {**pipeline.parameters, "beam": "tem"}`:
 
-`method="prism"` on `propagate_multislice` gives the same answer as
-`"multislice"`. It is faster when the scan has more positions than the aperture
-has plane waves, and it accepts no defocus yet.
+| `beam` | Beam | Detectors to switch on |
+|---|---|---|
+| `stem` | a focused, scanned probe | `adf`, `bf`, `segmented`, `camera`, `image_camera`, `exit_wave` |
+| `tem` | one parallel beam; scan and probe settings are ignored | `camera`, `image_camera`, `exit_wave` |
 
-The exit waves are kept in memory. For HAADF over a large scan use
+The scan is set on `propagate_multislice`:
+
+| Keyword | Meaning |
+|---|---|
+| `scan_field_of_view_angstrom` | width of the scan, centered in the cell; 0 scans the whole cell |
+| `scan_pixels`, `scan_pixels_y` | probe positions along x and y; with a field of view, pixels are square and the height follows |
+| `scan_rotation_deg` | turns the scan about its center |
+
+The detectors are those of a microscope:
+
+| Switch | Detector | Its settings |
+|---|---|---|
+| `adf`, `bf` | annular, over a range of angles | `adf_inner_mrad`, `adf_outer_mrad`, `bf_inner_mrad`, `bf_outer_mrad` |
+| `segmented` | an annular detector cut in equal segments, for example for DPC | `segmented_inner_mrad`, `segmented_outer_mrad`; `segments`, `rings` and `rotation_deg` on the node |
+| `camera` | a camera in reciprocal space: diffraction, one pattern for each probe position | `camera_pixels`, `camera_pixel_mrad` |
+| `image_camera` | a camera in real space: the image plane | `image_camera_pixels`, `image_camera_pixel_angstrom` |
+| `exit_wave` | none: the complex wave itself | |
+
+A camera in reciprocal space covers angles up to half its width: 64 pixels of 2 mrad
+reach 64 mrad. In real space it covers its whole width: 256 pixels of 0.1 Å are
+25.6 Å. With 0 pixels a camera keeps the calculated samples.
+
+Either camera can resolve energy. Set the choice `camera_energy` or
+`image_camera_energy` to `"resolved"`. This is vibrational EELS (TACAW), so it needs
+MD frames.
+
+`sampling_angstrom` is the pixel size of the calculated wave, not of the scan. At
+0, the default here, it is worked out from the largest angle any switched-on
+detector needs, and is never coarser than 0.05 Å.
+
+All detectors are measured from one propagation. `adf` and `bf` are on unless you
+switch them off. Energy resolution needs evenly spaced MD frames in time order and
+refuses frozen phonons. It returns the intensity against frequency and scattering
+vector or position, for each probe position when there is more than one, and the
+spectrum summed over the camera.
+
+The probe can be calculated two ways, with `propagate_multislice`'s `method`:
+`multislice` or `prism`. PRISM gives the same answer. It is faster when the scan
+has more positions than the aperture has plane waves, and it accepts no defocus
+yet.
+
+The lens in front of `image_camera` is the step `waves_in_image_plane`
+(`defocus_angstrom`, `spherical_aberration_mm`, `objective_aperture_mrad`, where 0
+is no aperture). The source is fully coherent.
+
+The exit waves are kept in memory. For an ADF image over a large scan use
 `simulate_stem_haadf` instead (see [STEM and 4D-STEM](stem-and-4dstem.md)).
+
+## LACBED and Midgley's method
+
+Both use a convergent probe focused below the sample (a negative defocus), so
+each direction of the beam crosses a different part of the sample.
+
+| Technique | Optics | Detector |
+|---|---|---|
+| LACBED | `selected_area_aperture`: a small aperture where the probe focuses passes one beam alone, so discs wider than the Bragg angle do not overlap | `camera` |
+| Midgley | the real-space camera's lens is focused on the plane where the probe focuses. Beams scattered by the sample arrive at separate points there, so position reads as scattering angle, with very fine angular resolution | `image_camera`, with `image_camera_energy` `"resolved"` for the energy against angle (MD frames only) |
+
+```python
+pipeline = multislice()
+pipeline.parameters = {**pipeline.parameters, "aperture_mrad": 10.0, "defocus_angstrom": -1000.0}
+pipeline["propagate_multislice"].default_kwargs.update(scan_pixels=1, scan_pixels_y=1)
+pattern = pipeline.execute({"structure": structure, "widen_cell": True, "adf": False, "bf": False, "image_camera": True})
+```
+
+The LACBED aperture passes the direct beam. To pass a Bragg beam, set
+`beam_angle_x_mrad` and `beam_angle_y_mrad` on `selected_area_aperture` to that
+beam's scattering angle, twice its Bragg angle.
+
+A defocused probe is wide: about twice the convergence angle times the defocus.
+`widen_cell` repeats the cell sideways until it is at least
+`smallest_width_angstrom` wide, so the probe does not overlap its neighbours.
+
+The simulation is of the specimen and the plane it is focused on. Lens
+aberrations between the two are not included.
 
 ## A quick image with Fast-STEM
 
@@ -104,7 +177,9 @@ image = fast_stem().execute({"structure": structure, "atoms": "frozen phonons"})
 ```
 
 Fast-STEM treats the whole sample as one slice and blurs each atom's squared
-projected potential with the focused probe. Use it to see where the columns
+projected potential with the focused probe. It is also a choice inside
+`multislice`, as `"calculation": "Fast-STEM"`, which then gives this image and no
+detector. Use it to see where the columns
 are; use `multislice` when brightness matters. There are no detector angles, no
 channelling and no diffraction.
 

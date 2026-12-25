@@ -50,11 +50,36 @@ aperture, chosen from the cell size, and reproduces the multislice waves to
 rounding error. It does not interpolate, so it saves time only when scan
 positions outnumber plane waves.
 
+## Detectors are what a microscope has
+
+A technique is never a detector. The detectors are annular (ADF, BF), segmented, a
+camera in reciprocal or real space, and the exit wave. Optics between the sample
+and the detector are steps of their own that take exit waves and return exit waves,
+so any detector can follow them: `select_in_crossover_plane` is the aperture where
+a defocused probe focuses (LACBED), and `waves_in_image_plane` is the lens in front
+of the real-space camera. Midgley's method is that camera, focused on the crossover.
+A camera's energy resolution is the TACAW step on the same frames.
+
+## The wave's pixel size, and the cameras
+
+`propagate_multislice` works out the wave's pixel size when `sampling_angstrom` is
+0. The multislice band limit keeps angles up to a third of the wavelength over the
+pixel size, so the largest angle the detectors need (`measured_angles_mrad`,
+`cameras`) sets it, with a margin of a fifth. It is never coarser than 0.05 Å, even
+for a camera of small angles: at 0.075 Å a probe on a strontium column of SrTiO₃ was
+already off by 20 to 50%. Only detectors that are switched on count.
+
+A camera (`_camera` in `pipeline_steps.py`) bins the calculated samples into its
+pixels by the area they share, so the total intensity inside it is kept. With a
+parallel beam each calculated sample is a spot, and goes whole into one pixel.
+
 ## Fast-STEM
 
-`multislice/fast_stem.py` is a separate node and pipeline, not a `method` of
+`multislice/fast_stem.py` is a separate node, not a `method` of
 `propagate_multislice`: it has no exit wave, so nothing can be measured from it
-afterwards. It takes only the settings that reach the calculation. The potential
+afterwards. The `multislice` pipeline therefore offers it as the other
+alternative of the `calculation` choice, beside the full calculation with all its
+detectors. `fast_stem()` is the same step alone. It takes only the settings that reach the calculation. The potential
 is `Potential` for one atom and the probe is `Probe`, so both engines share
 their scattering factors and optics.
 
