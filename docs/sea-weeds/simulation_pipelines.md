@@ -30,8 +30,8 @@ pipeline_steps.py      one plain function per operation
   from a script; the pipelines default to `"automatic"`.
 - **Panels are data.** `step_frontends.py` names settings and plots; it contains
   no interface code, and a host needs no PySlice knowledge to draw them. The
-  dynamics panels put `settings` at the top as a switch between two views, For
-  microscopy and For theory.
+  dynamics panels put `settings` at the top as a switch between two views, Guided
+  and Manual.
 
 ## Readings and stopping
 
