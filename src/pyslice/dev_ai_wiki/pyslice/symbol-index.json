@@ -229,7 +229,7 @@
     "name": "choose_device",
     "qualname": "choose_device",
     "path": "src/pyslice/md/automatic.py",
-    "source_lineno": 110,
+    "source_lineno": 146,
     "signature": "choose_device(force_field)",
     "doc": "Return the fastest device this computer offers a force field."
   },
@@ -247,7 +247,7 @@
     "name": "choose_timestep",
     "qualname": "choose_timestep",
     "path": "src/pyslice/md/automatic.py",
-    "source_lineno": 133,
+    "source_lineno": 169,
     "signature": "choose_timestep(atoms, temperature_K)",
     "doc": "Return the integration timestep for the lightest atom present."
   },
@@ -382,7 +382,7 @@
     "name": "equilibration_settings",
     "qualname": "equilibration_settings",
     "path": "src/pyslice/md/automatic.py",
-    "source_lineno": 177,
+    "source_lineno": 213,
     "signature": "equilibration_settings(atoms, temperature_K, thoroughness)",
     "doc": "Return the settings of :func:`pyslice.pipeline_steps.equilibrate_structure`."
   },
@@ -730,6 +730,15 @@
   },
   {
     "kind": "function",
+    "name": "missing_requirements",
+    "qualname": "missing_requirements",
+    "path": "src/pyslice/md/automatic.py",
+    "source_lineno": 110,
+    "signature": "missing_requirements(step, settings)",
+    "doc": "Return what this computer lacks to run one simulation step with these settings."
+  },
+  {
+    "kind": "function",
     "name": "molecular_dynamics",
     "qualname": "molecular_dynamics",
     "path": "src/pyslice/pipeline_factories.py",
@@ -859,7 +868,7 @@
     "name": "production_settings",
     "qualname": "production_settings",
     "path": "src/pyslice/md/automatic.py",
-    "source_lineno": 213,
+    "source_lineno": 249,
     "signature": "production_settings(atoms, temperature_K, purpose, thoroughness)",
     "doc": "Return the settings of :func:`pyslice.pipeline_steps.run_molecular_dynamics`."
   },
@@ -931,7 +940,7 @@
     "name": "relaxation_settings",
     "qualname": "relaxation_settings",
     "path": "src/pyslice/md/automatic.py",
-    "source_lineno": 157,
+    "source_lineno": 193,
     "signature": "relaxation_settings(thoroughness)",
     "doc": "Return the settings of :func:`pyslice.pipeline_steps.relax_structure`."
   },
@@ -1273,7 +1282,7 @@
     "name": "smallest_cell_width",
     "qualname": "smallest_cell_width",
     "path": "src/pyslice/md/automatic.py",
-    "source_lineno": 265,
+    "source_lineno": 301,
     "signature": "smallest_cell_width(purpose, thoroughness)",
     "doc": "Return how wide a cell must be for the atoms to move independently."
   },

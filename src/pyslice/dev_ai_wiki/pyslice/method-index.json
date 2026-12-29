@@ -3800,7 +3800,7 @@
     "source_path": "src/pyslice/md/automatic.py",
     "source_lineno": 44,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/md/automatic.md",
-    "wiki_lineno": 26,
+    "wiki_lineno": 27,
     "wiki_method_lineno": null
   },
   {
@@ -3812,7 +3812,19 @@
     "source_path": "src/pyslice/md/automatic.py",
     "source_lineno": 78,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/md/automatic.md",
-    "wiki_lineno": 31,
+    "wiki_lineno": 32,
+    "wiki_method_lineno": null
+  },
+  {
+    "class": null,
+    "method": "missing_requirements",
+    "kind": "method",
+    "signature": "missing_requirements(step, settings)",
+    "doc": "Return what this computer lacks to run one simulation step with these settings.",
+    "source_path": "src/pyslice/md/automatic.py",
+    "source_lineno": 110,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/md/automatic.md",
+    "wiki_lineno": 37,
     "wiki_method_lineno": null
   },
   {
@@ -3822,9 +3834,9 @@
     "signature": "choose_device(force_field)",
     "doc": "Return the fastest device this computer offers a force field.",
     "source_path": "src/pyslice/md/automatic.py",
-    "source_lineno": 110,
+    "source_lineno": 146,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/md/automatic.md",
-    "wiki_lineno": 36,
+    "wiki_lineno": 42,
     "wiki_method_lineno": null
   },
   {
@@ -3834,9 +3846,9 @@
     "signature": "choose_timestep(atoms, temperature_K)",
     "doc": "Return the integration timestep for the lightest atom present.",
     "source_path": "src/pyslice/md/automatic.py",
-    "source_lineno": 133,
+    "source_lineno": 169,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/md/automatic.md",
-    "wiki_lineno": 41,
+    "wiki_lineno": 47,
     "wiki_method_lineno": null
   },
   {
@@ -3846,9 +3858,9 @@
     "signature": "relaxation_settings(thoroughness)",
     "doc": "Return the settings of :func:`pyslice.pipeline_steps.relax_structure`.",
     "source_path": "src/pyslice/md/automatic.py",
-    "source_lineno": 157,
+    "source_lineno": 193,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/md/automatic.md",
-    "wiki_lineno": 46,
+    "wiki_lineno": 52,
     "wiki_method_lineno": null
   },
   {
@@ -3858,9 +3870,9 @@
     "signature": "equilibration_settings(atoms, temperature_K, thoroughness)",
     "doc": "Return the settings of :func:`pyslice.pipeline_steps.equilibrate_structure`.",
     "source_path": "src/pyslice/md/automatic.py",
-    "source_lineno": 177,
+    "source_lineno": 213,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/md/automatic.md",
-    "wiki_lineno": 51,
+    "wiki_lineno": 57,
     "wiki_method_lineno": null
   },
   {
@@ -3870,9 +3882,9 @@
     "signature": "production_settings(atoms, temperature_K, purpose, thoroughness)",
     "doc": "Return the settings of :func:`pyslice.pipeline_steps.run_molecular_dynamics`.",
     "source_path": "src/pyslice/md/automatic.py",
-    "source_lineno": 213,
+    "source_lineno": 249,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/md/automatic.md",
-    "wiki_lineno": 56,
+    "wiki_lineno": 62,
     "wiki_method_lineno": null
   },
   {
@@ -3882,9 +3894,9 @@
     "signature": "smallest_cell_width(purpose, thoroughness)",
     "doc": "Return how wide a cell must be for the atoms to move independently.",
     "source_path": "src/pyslice/md/automatic.py",
-    "source_lineno": 265,
+    "source_lineno": 301,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/md/automatic.md",
-    "wiki_lineno": 61,
+    "wiki_lineno": 67,
     "wiki_method_lineno": null
   },
   {
