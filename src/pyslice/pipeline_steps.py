@@ -237,13 +237,13 @@ def _derived_structure(
     build = dict(earlier.to_dict()) if earlier is not None else {}
     build.pop(step, None)  # a repeated step is recorded once, at its last place
     build[step] = record
-    return trajectory_to_atomic_structure(
+    return seashell.simulated(trajectory_to_atomic_structure(
         trajectory,
         name=str(getattr(source, "name", None) or "structure"),
         source=database.to_dict() if database is not None else None,
         build=build,
         context=context,
-    )
+    ))
 
 
 def _force_field_record(force_field: str, lj: Tuple[float, float, float]) -> Dict[str, Any]:
@@ -1211,7 +1211,7 @@ def propagate_multislice(
         frames = Dimension(name="time", space="temporal", units="ps", values=np.asarray(times, dtype=float))
     else:
         frames = Dimension(name="configuration", size=data.shape[2], scale=1, offset=0)
-    return seashell.Signal(
+    return seashell.simulated(seashell.Signal(
         data,
         name="exit_waves",
         dimensions=seashell.Dimensions(
@@ -1224,7 +1224,7 @@ def propagate_multislice(
             "General": {"title": "Multislice exit waves", "signal_type": "Wavefunction"},
             "Simulation": simulation,
         }),
-    )
+    ))
 
 
 def simulate_fast_stem(
@@ -1304,7 +1304,7 @@ def simulate_fast_stem(
     }
     if transformed:
         simulation["input_cell_transform"] = "minimal periodic orthogonal supercell"
-    return seashell.Signal(
+    return seashell.simulated(seashell.Signal(
         image,
         name="fast_stem",
         dimensions=seashell.Dimensions(_scan_axes(xs, ys), nav_dimensions=[], det_dimensions=[0, 1]),
@@ -1314,7 +1314,7 @@ def simulate_fast_stem(
             "General": {"title": "Fast-STEM image", "signal_type": "HAADF"},
             "Simulation": simulation,
         }),
-    )
+    ))
 
 
 def _to_numpy(array: Any) -> np.ndarray:
@@ -1468,7 +1468,7 @@ def _measured_signal(
         The measurement.
     """
     Dimension = seashell.Dimension
-    return seashell.Signal(
+    return seashell.simulated(seashell.Signal(
         data,
         name=name,
         dimensions=seashell.Dimensions(
@@ -1480,7 +1480,7 @@ def _measured_signal(
             "General": {"title": title, "signal_type": signal_type},
             "Simulation": {**exit_waves.metadata.Simulation.to_dict(), **record},
         }),
-    )
+    ))
 
 
 def annular_dark_field(exit_waves: Any, inner_mrad: float = 60.0, outer_mrad: float = 150.0) -> Any:
@@ -1914,7 +1914,7 @@ def _like_exit_waves(data: np.ndarray, exit_waves: Any, name: str, plane: Sequen
     Signal
         The waves.
     """
-    return seashell.Signal(
+    return seashell.simulated(seashell.Signal(
         data,
         name=name,
         dimensions=seashell.Dimensions(
@@ -1926,7 +1926,7 @@ def _like_exit_waves(data: np.ndarray, exit_waves: Any, name: str, plane: Sequen
             "General": {"title": name, "signal_type": "Wavefunction"},
             "Simulation": {**exit_waves.metadata.Simulation.to_dict(), **record},
         }),
-    )
+    ))
 
 
 def select_in_crossover_plane(
@@ -2085,7 +2085,7 @@ def waves_in_image_plane(
     kxs, kys = np.asarray(_to_numpy(waves.kxs)), np.asarray(_to_numpy(waves.kys))
     if float(exit_waves.metadata.Simulation.aperture_mrad) == 0:
         lens = _to_numpy(aberrationFunction(
-            waves.kxs, waves.kys, wavelength_A,
+            backend.asarray(kxs, dtype=backend.float_dtype), backend.asarray(kys, dtype=backend.float_dtype), wavelength_A,
             {"C10": -float(defocus_angstrom), "C30": float(spherical_aberration_mm) * 1e7}, backend,
         ))
         if objective_aperture_mrad:

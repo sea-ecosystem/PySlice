@@ -169,7 +169,8 @@ subagents are the workers. The parameter physics lives ONCE, in
 - **Results ARE sea-eco objects; resolution is implicit.** With sea-eco
   importable, `WFData`/`HAADFData`/`TACAWData` are first-class `Signal`s
   (name, `Provenance`, `Analysis`, dimension signature — via
-  `adopt_signal_state` in each constructor) and `Trajectory.sea` resolves to
+  `adopt_signal_state` in each constructor; simulation SEA IDs, `SS1`/`SSS`/`SSC`,
+  through `seashell.simulated` where a result is made) and `Trajectory.sea` resolves to
   an `atomic-structure` `SignalCollection`. Never write a conversion step;
   call `seashell.resolve(obj)` or add a `register_resolver` entry.
 - **`data/seashell.py` is the ONLY sea-eco import site** (rayTEM's
@@ -189,7 +190,7 @@ subagents are the workers. The parameter physics lives ONCE, in
 ## Testing
 
 ```bash
-python -m pytest -q tests/test_*.py tests/04_adf_calculator.py tests/18_cache_output_api.py tests/25_review_regressions.py tests/27_mcp_service.py tests/28_databases.py tests/29_slab_builder.py tests/30_plan_simulation.py tests/31_sea_file_export.py tests/32_seashell_resolution.py tests/34_pipeline_nodes.py tests/35_simulation_pipelines.py tests/36_fast_stem.py tests/37_automatic_dynamics.py
+python -m pytest -q tests/test_*.py tests/04_adf_calculator.py tests/18_cache_output_api.py tests/25_review_regressions.py tests/27_mcp_service.py tests/28_databases.py tests/29_slab_builder.py tests/30_plan_simulation.py tests/31_sea_file_export.py tests/32_seashell_resolution.py tests/34_pipeline_nodes.py tests/35_simulation_pipelines.py tests/36_fast_stem.py tests/37_automatic_dynamics.py tests/38_simulation_identity.py
 ```
 
 The numbered regression files must be named explicitly for pytest discovery.

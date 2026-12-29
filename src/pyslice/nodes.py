@@ -150,14 +150,14 @@ def simulate_stem_haadf(
         haadf.metadata.Simulation.probe_window_angstrom = float(probe_window_angstrom)
     if transformed:
         haadf.metadata.Simulation.input_cell_transform = "minimal periodic orthogonal supercell"
-    return seashell.Signal(
+    return seashell.simulated(seashell.Signal(
         data=np.asarray(haadf.data),
         name="haadf",
         dimensions=haadf.dimensions,
         signal_quantities=getattr(haadf, "signal_quantities", None),
         signal_type=getattr(haadf, "signal_type", None),
         metadata=haadf.metadata,
-    )
+    ))
 
 
 def catalog_nodes() -> Dict[str, Any]:
