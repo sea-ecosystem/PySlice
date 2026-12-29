@@ -39,6 +39,8 @@ try:  # the one and only sea-eco import in PySlice
         SignalCollection,
         SignalQuantities,
         SignalSet,
+        container_clsid as _container_clsid,
+        reclassify_provenance as _reclassify_provenance,
         safe_decode,
         seaid_of,
     )
@@ -512,10 +514,36 @@ def signal_defaults() -> Tuple[Tuple[str, Any], ...]:
     )
 
 
+def simulated(result: Any) -> Any:
+    """Give a new result's SEA ID, and its members', the simulation role.
+
+    Every container starts with the default role (``0S1``, ``0SS``, ``0SC``);
+    a simulation's results are ``SS1``, ``SSS`` and ``SSC``, so a reader can
+    tell them from measured data by the SEA ID alone. Date, time and random
+    part are kept.
+
+    Parameters
+    ----------
+    result : Signal, SignalSet or SignalCollection
+        A result under construction.
+
+    Returns
+    -------
+    Any
+        ``result`` itself; unchanged when sea-eco is absent.
+
+    Notes
+    -----
+    Call it where the result is made, before a pipeline node records it: the
+    ledger refers to results by SEA ID.
+    """
+    return _reclassify_provenance(result, "S") if sea_available else result
+
+
 def adopt_signal_state(signal: Any, name: str) -> None:
     """Give a PySlice result object the Signal state it did not initialize.
 
-    Sets a display ``name``, a fresh ``Provenance`` SEAID, an empty scalar
+    Sets a display ``name``, a fresh ``Provenance`` SEAID of a simulated Signal, an empty scalar
     ``SignalQuantities``, an ``AnalysisCollection``, and the dimension
     signature/role caches — i.e. what ``Signal.__init__`` would have set —
     without disturbing the arrays or ``Dimensions`` the class already built.
@@ -535,6 +563,7 @@ def adopt_signal_state(signal: Any, name: str) -> None:
     See Also
     --------
     signal_defaults : The plain attribute defaults applied here.
+    simulated : Gives an ordinary Signal's SEA ID its simulation role.
 
     Notes
     -----
@@ -555,7 +584,7 @@ def adopt_signal_state(signal: Any, name: str) -> None:
         signal._signal_quantities = SignalQuantities()
     try:
         if getattr(signal, "_Provenance", None) is None:
-            signal.Provenance = SEAID()
+            signal.Provenance = SEAID(clsid=_container_clsid("S", "signal"))
     except Exception:  # pragma: no cover - identity is best-effort
         pass
     try:

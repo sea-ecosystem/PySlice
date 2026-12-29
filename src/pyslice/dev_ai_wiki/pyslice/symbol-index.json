@@ -31,7 +31,7 @@
     "name": "adopt_signal_state",
     "qualname": "adopt_signal_state",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 515,
+    "source_lineno": 543,
     "signature": "adopt_signal_state(signal, name)",
     "doc": "Give a PySlice result object the Signal state it did not initialize."
   },
@@ -130,7 +130,7 @@
     "name": "build_pipeline",
     "qualname": "build_pipeline",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 261,
+    "source_lineno": 263,
     "signature": "build_pipeline(**options)",
     "doc": "Return a sea-eco ``Pipeline``."
   },
@@ -364,7 +364,7 @@
     "name": "eco_node",
     "qualname": "eco_node",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 314,
+    "source_lineno": 316,
     "signature": "eco_node(name)",
     "doc": "Return a fresh copy of one of sea-eco's own nodes, to use in a pipeline."
   },
@@ -796,7 +796,7 @@
     "name": "pipeline_node",
     "qualname": "pipeline_node",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 225,
+    "source_lineno": 227,
     "signature": "pipeline_node(callable, **options)",
     "doc": "Wrap a PySlice function as a sea-eco :class:`PipelineNode`."
   },
@@ -805,7 +805,7 @@
     "name": "pipeline_parameter",
     "qualname": "pipeline_parameter",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 290,
+    "source_lineno": 292,
     "signature": "pipeline_parameter(name)",
     "doc": "Return a reference to a setting several nodes of one pipeline share."
   },
@@ -913,7 +913,7 @@
     "name": "register_resolver",
     "qualname": "register_resolver",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 394,
+    "source_lineno": 396,
     "signature": "register_resolver(type_name, resolver)",
     "doc": "Register how one PySlice type resolves to a sea-eco container."
   },
@@ -958,7 +958,7 @@
     "name": "report_readings",
     "qualname": "report_readings",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 340,
+    "source_lineno": 342,
     "signature": "report_readings(values, **options)",
     "doc": "Report how a running calculation is doing, to whoever is listening."
   },
@@ -976,7 +976,7 @@
     "name": "require_sea",
     "qualname": "require_sea",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 163,
+    "source_lineno": 165,
     "signature": "require_sea(feature)",
     "doc": "Raise an actionable error when sea-eco is required but missing."
   },
@@ -985,7 +985,7 @@
     "name": "resolve",
     "qualname": "resolve",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 424,
+    "source_lineno": 426,
     "signature": "resolve(obj, **kwargs)",
     "doc": "Return ``obj`` as a sea-eco container, resolving implicitly."
   },
@@ -1075,7 +1075,7 @@
     "name": "sea_databases",
     "qualname": "sea_databases",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 191,
+    "source_lineno": 193,
     "signature": "sea_databases()",
     "doc": "Return sea-eco's database importers, the backend of structure retrieval."
   },
@@ -1201,7 +1201,7 @@
     "name": "signal_defaults",
     "qualname": "signal_defaults",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 484,
+    "source_lineno": 486,
     "signature": "signal_defaults()",
     "doc": "Return the attribute defaults ``Signal.__init__`` would establish."
   },
@@ -1240,6 +1240,15 @@
     "source_lineno": 35,
     "signature": "simulate_stem_haadf(structure, voltage_eV, aperture_mrad, defocus_angstrom, slice_thickness_angstrom, sampling_angstrom, scan_pixels, adf_inner_mrad, adf_outer_mrad, probe_window_angstrom)",
     "doc": "Simulate a STEM HAADF image of an atomic structure by multislice."
+  },
+  {
+    "kind": "function",
+    "name": "simulated",
+    "qualname": "simulated",
+    "path": "src/pyslice/data/seashell.py",
+    "source_lineno": 517,
+    "signature": "simulated(result)",
+    "doc": "Give a new result's SEA ID, and its members', the simulation role."
   },
   {
     "kind": "function",
@@ -1291,7 +1300,7 @@
     "name": "step_frontends",
     "qualname": "step_frontends",
     "path": "src/pyslice/step_frontends.py",
-    "source_lineno": 590,
+    "source_lineno": 591,
     "signature": "step_frontends()",
     "doc": "Return PySlice's panel declarations."
   },
@@ -1300,7 +1309,7 @@
     "name": "stop_requested",
     "qualname": "stop_requested",
     "path": "src/pyslice/data/seashell.py",
-    "source_lineno": 371,
+    "source_lineno": 373,
     "signature": "stop_requested()",
     "doc": "Return whether the host asked the running calculation to stop."
   },

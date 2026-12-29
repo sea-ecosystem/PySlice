@@ -2505,7 +2505,7 @@ class PySliceService:
         ImportError
             If sea-eco is not installed.
         """
-        from ..data.seashell import Metadata, Signal, require_sea
+        from ..data.seashell import Metadata, Signal, require_sea, simulated
 
         require_sea("Creating a calibrated Signal")
 
@@ -2517,13 +2517,13 @@ class PySliceService:
         metadata = getattr(obj, "metadata", None)
         if metadata is not None and not isinstance(metadata, Metadata):
             metadata = Metadata(metadata)
-        return Signal(
+        return simulated(Signal(
             data=np.asarray(obj.data),
             name=getattr(obj, "name", type(obj).__name__),
             dimensions=dimensions,
             metadata=metadata,
             signal_type="Image",
-        )
+        ))
 
     def _trajectory_to_atomic_structure(
         self,

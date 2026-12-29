@@ -376,7 +376,7 @@ def test_underfocus_with_spherical_aberration_makes_atoms_dark(argon):
 
 def test_a_camera_wider_than_the_cell_sees_it_repeat(argon):
     waves = steps.waves_in_image_plane(_parallel(argon), defocus_angstrom=300.0)
-    cell = np.ptp(steps.camera_frames(waves).dimensions[0].values) * (1 + 1 / (waves.data.shape[3] - 1))
+    cell = float(np.ptp(np.asarray(steps.camera_frames(waves).dimensions[0].values))) * (1 + 1 / (waves.data.shape[3] - 1))
     count = 60
     image = np.asarray(steps.camera_frames(waves, 2 * count, cell / count).data)
     assert image.mean() == pytest.approx(1.0, abs=0.02)

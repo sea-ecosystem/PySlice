@@ -3102,9 +3102,9 @@
     "signature": "require_sea(feature)",
     "doc": "Raise an actionable error when sea-eco is required but missing.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 163,
+    "source_lineno": 165,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
-    "wiki_lineno": 22,
+    "wiki_lineno": 23,
     "wiki_method_lineno": null
   },
   {
@@ -3114,9 +3114,9 @@
     "signature": "sea_databases()",
     "doc": "Return sea-eco's database importers, the backend of structure retrieval.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 191,
+    "source_lineno": 193,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
-    "wiki_lineno": 27,
+    "wiki_lineno": 28,
     "wiki_method_lineno": null
   },
   {
@@ -3126,7 +3126,7 @@
     "signature": "pipeline_node(callable, **options)",
     "doc": "Wrap a PySlice function as a sea-eco :class:`PipelineNode`.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 225,
+    "source_lineno": 227,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
     "wiki_lineno": null,
     "wiki_method_lineno": null
@@ -3138,7 +3138,7 @@
     "signature": "build_pipeline(**options)",
     "doc": "Return a sea-eco ``Pipeline``.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 261,
+    "source_lineno": 263,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
     "wiki_lineno": null,
     "wiki_method_lineno": null
@@ -3150,7 +3150,7 @@
     "signature": "pipeline_parameter(name)",
     "doc": "Return a reference to a setting several nodes of one pipeline share.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 290,
+    "source_lineno": 292,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
     "wiki_lineno": null,
     "wiki_method_lineno": null
@@ -3162,7 +3162,7 @@
     "signature": "eco_node(name)",
     "doc": "Return a fresh copy of one of sea-eco's own nodes, to use in a pipeline.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 314,
+    "source_lineno": 316,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
     "wiki_lineno": null,
     "wiki_method_lineno": null
@@ -3174,7 +3174,7 @@
     "signature": "report_readings(values, **options)",
     "doc": "Report how a running calculation is doing, to whoever is listening.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 340,
+    "source_lineno": 342,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
     "wiki_lineno": null,
     "wiki_method_lineno": null
@@ -3186,7 +3186,7 @@
     "signature": "stop_requested()",
     "doc": "Return whether the host asked the running calculation to stop.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 371,
+    "source_lineno": 373,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
     "wiki_lineno": null,
     "wiki_method_lineno": null
@@ -3198,9 +3198,9 @@
     "signature": "register_resolver(type_name, resolver)",
     "doc": "Register how one PySlice type resolves to a sea-eco container.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 394,
+    "source_lineno": 396,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
-    "wiki_lineno": 32,
+    "wiki_lineno": 33,
     "wiki_method_lineno": null
   },
   {
@@ -3210,9 +3210,9 @@
     "signature": "resolve(obj, **kwargs)",
     "doc": "Return ``obj`` as a sea-eco container, resolving implicitly.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 424,
+    "source_lineno": 426,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
-    "wiki_lineno": 37,
+    "wiki_lineno": 38,
     "wiki_method_lineno": null
   },
   {
@@ -3222,9 +3222,21 @@
     "signature": "signal_defaults()",
     "doc": "Return the attribute defaults ``Signal.__init__`` would establish.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 484,
+    "source_lineno": 486,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
-    "wiki_lineno": 42,
+    "wiki_lineno": 43,
+    "wiki_method_lineno": null
+  },
+  {
+    "class": null,
+    "method": "simulated",
+    "kind": "method",
+    "signature": "simulated(result)",
+    "doc": "Give a new result's SEA ID, and its members', the simulation role.",
+    "source_path": "src/pyslice/data/seashell.py",
+    "source_lineno": 517,
+    "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
+    "wiki_lineno": 48,
     "wiki_method_lineno": null
   },
   {
@@ -3234,9 +3246,9 @@
     "signature": "adopt_signal_state(signal, name)",
     "doc": "Give a PySlice result object the Signal state it did not initialize.",
     "source_path": "src/pyslice/data/seashell.py",
-    "source_lineno": 515,
+    "source_lineno": 543,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/data/seashell.md",
-    "wiki_lineno": 47,
+    "wiki_lineno": 55,
     "wiki_method_lineno": null
   },
   {
@@ -5898,7 +5910,7 @@
     "signature": "step_frontends()",
     "doc": "Return PySlice's panel declarations.",
     "source_path": "src/pyslice/step_frontends.py",
-    "source_lineno": 590,
+    "source_lineno": 591,
     "wiki_path": "src/pyslice/dev_ai_wiki/pyslice/wiki/pyslice/step_frontends.md",
     "wiki_lineno": 17,
     "wiki_method_lineno": null
