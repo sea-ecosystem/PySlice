@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 from importlib.util import find_spec
-from typing import Any, Dict, List, Literal, Tuple
+from typing import Any, Dict, List, Literal, Mapping, Tuple
 
 import numpy as np
 
@@ -105,6 +105,42 @@ def choose_force_field(purpose: Purpose = "images") -> str:
         "No force field for real materials is installed. Run: pip install \"pyslice[md]\" for ORB, or "
         "pip install fairchem-core for FAIRChem."
     )
+
+
+def missing_requirements(step: str, settings: Mapping[str, Any]) -> List[str]:
+    """Return what this computer lacks to run one simulation step with these settings.
+
+    A host asks this before it sends a pipeline to another computer. It is
+    published in the entry point group ``pysea.sea_flow.step_requirements``.
+
+    Parameters
+    ----------
+    step : str
+        Name of the step's function in :mod:`pyslice.pipeline_steps`.
+    settings : Mapping[str, Any]
+        Its settings; those left out have their defaults.
+
+    Returns
+    -------
+    list of str
+        What is not installed, in words. Empty when nothing is missing.
+
+    Examples
+    --------
+    >>> missing_requirements("relax_structure", {"force_field": "lennard-jones"})
+    []
+    """
+    if step not in ("relax_structure", "equilibrate_structure", "run_molecular_dynamics"):
+        return []
+    force_field = str(settings.get("force_field") or "orb-v3-direct-inf-omat")
+    orb, fairchem = find_spec("orb_models") is not None, find_spec("fairchem") is not None
+    if force_field == "automatic" and not (orb or fairchem):
+        return ["a force field: ORB (pyslice[md]) or FAIRChem (fairchem-core)"]
+    if force_field.startswith("orb-") and not orb:
+        return ["the force field ORB (pyslice[md])"]
+    if force_field.startswith("uma-") and not fairchem:
+        return ["the force field FAIRChem (fairchem-core)"]
+    return []
 
 
 def choose_device(force_field: str) -> str:

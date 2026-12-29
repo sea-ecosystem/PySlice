@@ -23,6 +23,9 @@ pipeline_steps.py      one plain function per operation
 - **Velocities travel in the structure.** Equilibration writes them to the
   `atoms` set and production reads them back, so the steps can be separated,
   saved and rerun without starting from cold.
+- **A run sent to another computer is checked first.** `missing_requirements` in
+  `md/automatic.py` names the force field a step needs and that computer lacks.
+  A host finds it by the entry point group `pysea.sea_flow.step_requirements`.
 - **A default run needs no MD knowledge.** With `settings="automatic"` the steps
   take their settings from `md/automatic.py`, one function per decision, each
   returning its reason. The reasons are reported and stored in `metadata.build`.

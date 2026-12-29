@@ -34,6 +34,9 @@ vibrational_eels_from_md = "pyslice.pipeline_factories:vibrational_eels_from_md"
 [project.entry-points."pysea.sea_eco.step_frontends"]
 pyslice = "pyslice.step_frontends:step_frontends"
 
+[project.entry-points."pysea.sea_flow.step_requirements"]
+pyslice = "pyslice.md.automatic:missing_requirements"
+
 [project.urls]
 Homepage = "https://github.com/h-walk/PySlice"
 Documentation = "https://github.com/h-walk/PySlice/tree/main/docs/user-guide"
